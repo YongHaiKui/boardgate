@@ -1,0 +1,125 @@
+"""整板体检（audit）：不看变更，只看「这块板子现在有没有硬伤」。
+
+与门禁的分工：
+- `gate` 判**这次改动**引入了什么，用于 PR 拦截；
+- `audit` 判**当前这一版**的绝对状态，用于周期性巡检、接手别人的工程、量产前自查。
+
+同一块板子在两个入口的结论可以不同：`gate` 对「一直如此」的毛病不吭声，
+`audit` 会把它列出来。所以 audit 默认只报告不拦（`--fail-on` 才拦）。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from .diff import BLOCK, INFO, WARN
+from .model import Snapshot
+from .rules import Finding, GateReport, caps_on_net, component_kind, is_power_net, is_ground_net
+
+AuditFn = Callable[[Snapshot], list[Finding]]
+
+AUDIT_RULES: list[tuple[str, str, AuditFn]] = []
+
+
+def audit_rule(rule_id: str, title: str):
+    def deco(fn: AuditFn) -> AuditFn:
+        AUDIT_RULES.append((rule_id, title, fn))
+        return fn
+    return deco
+
+
+@audit_rule("A001", "电源网络必须有去耦电容")
+def a001_decoupling(snap: Snapshot) -> list[Finding]:
+    out = []
+    names = sorted({n["name"] for n in snap.nets if is_power_net(n["name"]) or is_ground_net(n["name"])})
+    for name in names:
+        net = next(n for n in snap.nets if n["name"] == name)
+        pins = [p for p in net.get("pins", []) if p.get("ref")]
+        if not pins:
+            continue
+        by_ref = {c.ref: c for c in snap.electrical_components() if c.ref}
+        non_cap = [p["ref"] for p in pins if component_kind(by_ref[p["ref"]]) != "cap" and p["ref"] in by_ref]
+        caps = caps_on_net(snap, name)
+        if caps:
+            continue
+        out.append(
+            Finding(
+                "A001", WARN, f"{name} 无去耦电容",
+                f"{name} 上挂了 {', '.join(sorted(set(non_cap))) or '器件'}，但没有一个电容做旁路。"
+                + ("地网络本该汇聚所有去耦回流。" if is_ground_net(name) else ""),
+                [], [name],
+            )
+        )
+    return out
+
+
+@audit_rule("A002", "位号不得重复")
+def a002_dup_ref(snap: Snapshot) -> list[Finding]:
+    seen: dict[str, int] = {}
+    for c in snap.electrical_components():
+        if c.ref:
+            seen[c.ref] = seen.get(c.ref, 0) + 1
+    dups = sorted(r for r, n in seen.items() if n > 1)
+    if not dups:
+        return []
+    return [Finding("A002", BLOCK, "位号重复", f"重复位号：{', '.join(dups)}。", [], dups)]
+
+
+@audit_rule("A003", "电气器件必须有值")
+def a003_missing_value(snap: Snapshot) -> list[Finding]:
+    out = []
+    for c in snap.electrical_components():
+        if (c.value or "").strip():
+            continue
+        out.append(
+            Finding(
+                "A003", WARN, f"{c.ref or c.id} 缺值",
+                f"{c.ref or c.id}（{c.symbol_name or '未知符号'}）没有值字段，BOM 与贴片都会缺规格。",
+                [], [c.ref or c.id],
+            )
+        )
+    return out
+
+
+@audit_rule("A004", "导线必须归属网络")
+def a004_wire_without_net(snap: Snapshot) -> list[Finding]:
+    orphans = [w.id for w in snap.wires if not (w.net or "").strip()]
+    if not orphans:
+        return []
+    return [
+        Finding("A004", WARN, "导线未命名网络",
+                f"{len(orphans)} 段导线没有网络名（{', '.join(orphans[:5])}{' …' if len(orphans) > 5 else ''}），"
+                "在网表里会并成无名网络或直接丢失。", [], orphans[:5])
+    ]
+
+
+@audit_rule("A005", "网表必须与原理图同版")
+def a005_netlist_mismatch(snap: Snapshot) -> list[Finding]:
+    if snap.netlist_only_refs:
+        return [
+            Finding("A005", BLOCK, "网表与原理图不同版",
+                    f"网表里出现原理图没有的器件：{', '.join(snap.netlist_only_refs)}。",
+                    [], snap.netlist_only_refs)
+        ]
+    return []
+
+
+def audit_snapshot(snap: Snapshot) -> GateReport:
+    report = GateReport(schema="boardgate-audit/0.1")
+    for _id, _title, fn in AUDIT_RULES:
+        report.findings.extend(fn(snap))
+    order = {BLOCK: 0, WARN: 1, INFO: 2}
+    report.findings.sort(key=lambda f: (order[f.severity], f.rule_id))
+    return report
+
+
+def audit_to_dict(report: GateReport, snap: Snapshot) -> dict[str, Any]:
+    data = report.to_dict()
+    data["audited"] = {
+        "sheets": len(snap.sheets),
+        "electrical_components": len(snap.electrical_components()),
+        "nets": len(snap.nets),
+        "wires": len(snap.wires),
+    }
+    return data

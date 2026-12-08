@@ -13,19 +13,21 @@
 BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件，再用一组规则在合并前做拦截：
 
 ```
-## 🟡 设计门禁：1 项阻断 / 2 项警告
+## 🔴 设计门禁 · BoardGate：2 阻断 / 3 警告 / 0 提示
 
 阻断
-- C12、C15（100nF）被删除 → 3.3V 去耦比 6:1 → 4:1，低于阈值 5:1
+- `R001` 删除器件 C1（100nF）→ 身份 Unique ID 随删除销毁，PCB 关联会断
+- `R002` GND 去耦被清空：C1 消失（1 → 0）
 
 警告
-- 网络 VBAT 改名为 VBAT_SW → 固件宏 BOARD_VBAT_EN 需同步修改
-- BOM 成本 12.40 → 14.20 元（+14.5%）
+- `R003` R2 值变更：10k → 4.7k，需复核阻抗并同步 BOM/丝印
+- `R009` BOM 规格变了：R3/R17/R18 value '1k' → '2.2k'
 
-变更摘要
-- 新增 U3 (TPS63020)，封装 QFN-14
-- DRC：0 处（无新增）
+提示
+- `R009` BOM 新增料：C24（Device_C 1u）
 ```
+
+（上面这段是本仓库夹具跑出来的真实输出，不是示意；BOM 那两条要传 `--bom-old/--bom-new`。）
 
 ## 三层结构
 
@@ -36,6 +38,8 @@ BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件
 | 门禁 | 规则引擎 + GitHub Actions + PR 评论 | 否（DRC 导出环节需客户端） |
 
 判定链是 `IR → 差分事件 → 规则 finding → verdict(block/warn/pass)`，每一层都是纯函数、有单测、结论可复现。`boardgate demo` 用仓库自带的两版真实工程把这条链跑通，评委不需要装嘉立创EDA客户端。
+
+除 PR 门禁外还有两条旁路：`boardgate audit`（整板体检，判当前版本的绝对状态）与 `boardgate bom`（两版 BOM 差分，客户端导出的 csv 直读）。
 
 **AI 只做叙述，不做判定。** 判定交给确定性规则与 DRC 工具，保证结论可复现、不漏判、不臆造；模型负责把变更翻成可读 changelog、解释拦截原因、检索历史相似变更。
 
@@ -117,13 +121,46 @@ boardgate gate base/ head/ --netlist-old base/netlist.txt --netlist-new head/net
 boardgate gate base/ head/ --format json            # 给机器消费
 ```
 
-`.github/workflows/boardgate.yml` 是可直接用的 Actions 模板：`selftest` 跑全部单测 + 演示门禁（任何 PR 都跑，无需配置）；`gate` 在配置仓库变量 `BOARDGATE_PROJECT`（工程相对路径）与两版网表后才启用真项目拦截。规则表与加规则的写法见 `docs/rules-v0.md`。
+`.github/workflows/boardgate.yml` 是可直接用的 Actions 模板：`selftest` 跑全部单测 + 整板体检 + BOM 差分 + 演示门禁（任何 PR 都跑，无需配置）；`gate` 在配置仓库变量 `BOARDGATE_PROJECT`（工程相对路径）与两版网表后才启用真项目拦截。规则表与加规则的写法见 `docs/rules-v0.md`。
+
+整板体检（另一条入口：不看变更，只看当前这版）：
+
+```bash
+boardgate audit tests/fixtures/w3_sample --netlist tests/fixtures/w3_sample/netlist-truth.Protel2.txt
+```
+
+```
+## 🟡 整板体检 · BoardGate：0 阻断 / 1 警告 / 0 提示
+
+**警告**
+- `A001` **3V3 无去耦电容**：3V3 上挂了 R1，但没有一个电容做旁路。
+```
+
+注意它和门禁结论可以不同：`gate` 对「一直如此」的毛病不吭声，`audit` 会列出来。所以 `audit` 默认只报告，要拦加 `--fail-on warn|block`。
+
+BOM 差分（客户端导出的真实 BOM，UTF-16LE / tab 分隔）：
+
+```bash
+boardgate bom tests/fixtures/bom_eis_v1.csv tests/fixtures/bom_eis_v2.csv
+```
+
+```
+BOM 变更：5 项（29 行 → 29 行）
+
+⚠ `bom_part_removed` 位号 C2（Device_C 22u）在新版 BOM 中消失
+· `bom_part_added` 位号 C24（Device_C 1u）为新版新增料
+⚠ `bom_spec_changed` 位号 R17 规格变更：value '1k' → '2.2k'
+⚠ `bom_spec_changed` 位号 R18 规格变更：value '1k' → '2.2k'
+⚠ `bom_spec_changed` 位号 R3 规格变更：value '1k' → '2.2k'
+```
+
+把 BOM 接进门禁：`boardgate gate old/ new/ --bom-old a.csv --bom-new b.csv`，差异会变成 `R009` 的警告。
 
 IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 ## 状态
 
-**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁（8 条规则 + PR 评论 + Actions 模板 + `demo` 离线演示）均已落地，51 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W5/`。
+**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁；W6 整板体检（A001–A005）+ BOM 层（真实导出格式解析 + R009 + 两版夹具）均已落地，62 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W6/`。
 
 已知约束：
 
@@ -141,6 +178,10 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 `tests/fixtures/w3_sample` —— 用 Source API 造的真实 `.eprj3` 工程：R1/R2/C1 三个系统库器件（10k / 10k / 100nF）+ 5 段导线 + 3 个网络（`3V3` / `A` / `GND`），并附引擎导出的 `netlist-truth.Protel2.txt` 作为连通性真值。三条网络分别是 `A = {R1-2, R2-1, C1-1}`、`3V3 = {R1-1}`、`GND = {R2-2, C1-2}`，文本路径解析结果必须与网表逐条对上。
 
 `tests/fixtures/w3_changed` —— 同一块板子的下一版，三处真实设计动作（都走 API 不是手改文本）：R2 值 10k → 4.7k、删除 C1（连带它的两段导线）、新增 R3 接 `3V3` 与 `GND`。它与 `w3_sample` 构成差分回归的唯一真值对。
+
+
+
+`tests/fixtures/bom_eis_v1.csv` / `bom_eis_v2.csv` —— 由客户端 `sch_ManufactureData.getBomFile(name,'csv')` 从上面那块 EIS 板真实导出的 BOM（UTF-16LE、tab 分隔、10 列、29 行料号），v2 由 `tools/make_bom_fixture.py` 派生（删 C2、R3 组 1k→2.2k、加 C24），用于 BOM 差分与 `R009` 的回归。
 
 
 

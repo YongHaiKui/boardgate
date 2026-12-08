@@ -11,6 +11,9 @@ from .diff import BLOCK, INFO, WARN, diff_snapshots
 from .model import Snapshot
 from .parse.eprj3 import ProjectFormatError, parse_project
 from .parse.netlist import NetlistFormatError, read_netlist
+from .parse.bom import BomFormatError, read_bom
+from .bomdiff import compare_bom
+from .audit import audit_snapshot, audit_to_dict
 from .rules import run_rules
 
 EXIT_FAIL_ON = 1
@@ -61,17 +64,22 @@ def _cmd_netlist(args: argparse.Namespace) -> int:
     return 0
 
 
-def _gate_on(old_path: str, new_path: str, old_nl: str | None, new_nl: str | None):
+def _gate_on(old_path: str, new_path: str, old_nl: str | None, new_nl: str | None,
+             bom_old: str | None = None, bom_new: str | None = None):
     old = _load(old_path, old_nl)
     new = _load(new_path, new_nl)
     result = diff_snapshots(old, new)
-    return run_rules(old, new, result)
+    bom_diff = None
+    if bom_old and bom_new:
+        bom_diff = compare_bom(read_bom(bom_old), read_bom(bom_new))
+    return run_rules(old, new, result, bom_diff=bom_diff)
 
 
 def _cmd_gate(args: argparse.Namespace) -> int:
     try:
-        report = _gate_on(args.old, args.new, args.netlist_old, args.netlist_new)
-    except (ProjectFormatError, NetlistFormatError) as exc:
+        report = _gate_on(args.old, args.new, args.netlist_old, args.netlist_new,
+                          args.bom_old, args.bom_new)
+    except (ProjectFormatError, NetlistFormatError, BomFormatError) as exc:
         print(f"[boardgate] 解析失败：{exc}", file=sys.stderr)
         return 2
 
@@ -86,6 +94,53 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     if args.exit_zero:
         return 0
     return EXIT_FAIL_ON if report.blocked else 0
+
+
+def _cmd_bom(args: argparse.Namespace) -> int:
+    try:
+        result = compare_bom(read_bom(args.old), read_bom(args.new))
+    except BomFormatError as exc:
+        print(f"[boardgate] BOM 解析失败：{exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        text = json.dumps(result.to_dict(), ensure_ascii=False, indent=2)
+    else:
+        lines = [f"BOM 变更：{len(result.events)} 项（{result.old_lines} 行 → {result.new_lines} 行）", ""]
+        for e in result.events:
+            mark = {"warn": "⚠", "info": "·"}.get(e.severity, "·")
+            lines.append(f"{mark} `{e.kind}` {e.summary}")
+        text = "\n".join(lines)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        print(json.dumps(result.summary(), ensure_ascii=False))
+    else:
+        print(text)
+    return 0
+
+
+def _cmd_audit(args: argparse.Namespace) -> int:
+    try:
+        snapshot = _load(args.project, args.netlist)
+    except (ProjectFormatError, NetlistFormatError) as exc:
+        print(f"[boardgate] 解析失败：{exc}", file=sys.stderr)
+        return 2
+    report = audit_snapshot(snapshot)
+    text = (report.markdown("整板体检 · BoardGate") if args.format == "md"
+            else json.dumps(audit_to_dict(report, snapshot), ensure_ascii=False, indent=2))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        print(json.dumps({"verdict": report.verdict(), "counts": report.counts()}, ensure_ascii=False))
+    else:
+        print(text)
+
+    counts = report.counts()
+    if args.fail_on == "block" and counts[BLOCK]:
+        return EXIT_FAIL_ON
+    if args.fail_on == "warn" and (counts[BLOCK] or counts[WARN]):
+        return EXIT_FAIL_ON
+    return 0
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
@@ -176,10 +231,28 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("new", help="新版工程目录")
     g.add_argument("--netlist-old")
     g.add_argument("--netlist-new")
+    g.add_argument("--bom-old", help="旧版 BOM（客户端导出的 csv，UTF-16/UTF-8 均可）")
+    g.add_argument("--bom-new", help="新版 BOM")
     g.add_argument("-o", "--out")
     g.add_argument("--format", choices=("json", "md"), default="md", help="默认 md（直接贴 PR）")
     g.add_argument("--exit-zero", action="store_true", help="即使有阻断也退 0（只报告不拦）")
     g.set_defaults(func=_cmd_gate)
+
+    a = sub.add_parser("audit", help="整板体检：不判变更，只看当前这版有没有硬伤")
+    a.add_argument("project")
+    a.add_argument("--netlist")
+    a.add_argument("-o", "--out")
+    a.add_argument("--format", choices=("json", "md"), default="md")
+    a.add_argument("--fail-on", choices=("none", "warn", "block"), default="none",
+                   help="默认只报告；warn=有警告即退 1；block=有阻断才退 1")
+    a.set_defaults(func=_cmd_audit)
+
+    b = sub.add_parser("bom", help="两版 BOM 差分（客户端导出的 csv，UTF-16/UTF-8 均可）")
+    b.add_argument("old")
+    b.add_argument("new")
+    b.add_argument("-o", "--out")
+    b.add_argument("--format", choices=("json", "md"), default="md")
+    b.set_defaults(func=_cmd_bom)
 
     m = sub.add_parser("demo", help="用仓库自带的两版夹具跑门禁，不依赖桌面客户端")
     m.add_argument("--format", choices=("json", "md"), default="md")

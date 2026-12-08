@@ -86,6 +86,7 @@ class RuleContext:
     old: Snapshot
     new: Snapshot
     diff: DiffResult
+    bom_diff: Any = None   # BomDiffResult | None
 
     def events(self, *kinds: str) -> list[ChangeEvent]:
         return [e for e in self.diff.events if e.kind in kinds]
@@ -257,6 +258,23 @@ def rule_duplicate_designator(ctx: RuleContext) -> list[Finding]:
     ]
 
 
+@rule("R009", "BOM 必须跟着工程一起改")
+def rule_bom_drift(ctx: RuleContext) -> list[Finding]:
+    if ctx.bom_diff is None:
+        return []
+    out = []
+    for e in ctx.bom_diff.events:
+        if e.kind == "bom_part_removed":
+            out.append(Finding("R009", WARN, "BOM 少了料", f"{e.summary}；确认是删除还是漏导。",
+                               ["bom_part_removed"], [e.key]))
+        elif e.kind == "bom_spec_changed":
+            out.append(Finding("R009", WARN, "BOM 规格变了", f"{e.summary}；采购与贴片必须同步新规格。",
+                               ["bom_spec_changed"], [e.key]))
+        elif e.kind == "bom_part_added":
+            out.append(Finding("R009", INFO, "BOM 新增料", f"{e.summary}。", ["bom_part_added"], [e.key]))
+    return out
+
+
 # ---------------------------------------------------------------- 汇总
 
 
@@ -310,8 +328,8 @@ class GateReport:
         return "\n".join(lines)
 
 
-def run_rules(old: Snapshot, new: Snapshot, diff: DiffResult) -> GateReport:
-    ctx = RuleContext(old=old, new=new, diff=diff)
+def run_rules(old: Snapshot, new: Snapshot, diff: DiffResult, bom_diff: Any = None) -> GateReport:
+    ctx = RuleContext(old=old, new=new, diff=diff, bom_diff=bom_diff)
     report = GateReport(diff=diff)
     for _id, _title, fn in RULES:
         report.findings.extend(fn(ctx))

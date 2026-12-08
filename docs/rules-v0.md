@@ -21,6 +21,7 @@ PR 门禁要回答的是「**这次合并**引入了什么」，不是「这块�
 | R006 | 网表必须与原理图同版 | `netlist_only_refs` 非空 → block；缺网表 → info | block / info | 用错版网表判定连通性比不判更危险；缺网表必须显式降级 |
 | R007 | 引脚不得悬空 | `pin_disconnected` | warn | 确认是刻意 NC 还是漏连 |
 | R008 | 位号不得重复 | 新版电气器件位号重复 | **block** | 重名位号会让 BOM 与贴片位号表直接冲突 |
+| R009 | BOM 必须跟着工程一起改 | 传入 `--bom-old/--bom-new` 时比较两版 BOM | 少料/规格变=warn，新增=info | BOM 是采购与贴片的唯一依据；规格漂移不报会直接贴错料 |
 
 电源网络识别：名字命中 `VCC/VDD/VBAT/VBUS/3V3/5V/12V/1V8/2V5` 或形如 `+12V`；
 地网络是 `GND/AGND/DGND/VSS`。器件粗分类（cap/res/other）依据符号名与值文本，
@@ -51,11 +52,36 @@ def rule_xxx(ctx: RuleContext) -> list[Finding]:
 
 写进 `src/boardgate/rules.py` 即自动注册；再补一条单测（真值对或 deepcopy 造边界）即可。
 
+## 整板体检（audit，另一条入口）
+
+`gate` 只判变更，`audit` 判当前版本的绝对状态，同一块板子两个入口结论可以不同。规则在 `src/boardgate/audit.py`：
+
+| ID | 标题 | 判据 | 严重度 |
+|---|---|---|---|
+| A001 | 电源/地网络必须有去耦电容 | 该网络上挂了非电容器件却 0 个电容 | warn |
+| A002 | 位号不得重复 | 电气器件位号重复 | block |
+| A003 | 电气器件必须有值 | `value` 为空 | warn |
+| A004 | 导线必须归属网络 | 导线的 `net` 为空 | warn |
+| A005 | 网表必须与原理图同版 | `netlist_only_refs` 非空 | block |
+
+默认只报告（`verdict` 给 warn/block，退出码仍 0）；要拦用 `--fail-on warn|block`。
+`audit` 遇到没有网表时直接跳过网络类规则，不假装通过——这条与 `gate` 一致。
+
+## BOM 层
+
+`boardgate bom old.csv new.csv` 直接出两版 BOM 的差异，`gate --bom-old/--bom-new` 则把差异接进 R009。
+BOM 由客户端 `sch_ManufactureData.getBomFile(name,'csv')` 导出，实测为 **UTF-16LE + tab 分隔**，
+10 列（`No. Quantity Comment Designator Footprint Value Manufacturer Part Manufacturer Supplier Part Supplier`），
+**没有单价**，因此本层只做结构比对，不做金额估算。判据按位号展开：位号是业务主键。
+
 ## 输出
 
 ```bash
 boardgate gate old/ new/ --netlist-old a.txt --netlist-new b.txt -o gate.md   # 默认 md
+boardgate gate old/ new/ --bom-old a.csv --bom-new b.csv                     # 加 BOM 判定
 boardgate gate old/ new/ --format json                                        # 机器消费
+boardgate audit proj/ --netlist n.txt --fail-on warn                          # 整板体检
+boardgate bom a.csv b.csv                                                     # 只比 BOM
 boardgate demo                                                               # 用仓库夹具跑，无需客户端
 ```
 
