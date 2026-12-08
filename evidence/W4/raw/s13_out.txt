@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"pins":[{"n":"2","side":"right","x":220,"y":200},{"n":"1","side":"left","x":180,"y":200}],"w1":{"ok":true,"value":{"primitiveId":"6e7c9d2b5eb38250","net":"3V3"}},"w2":{"ok":true,"value":{"primitiveId":"c96339ea841d1bf8","net":"GND"}},"nl1":{"ok":true,"value":{"primitiveId":"7c66f834bfaed625","net":"3V3"}},"nl2":{"ok":true,"value":{"primitiveId":"81bb9b7c19ab5b54","net":"GND"}}},"logs":[],"durationMs":28}

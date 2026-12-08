@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"upd":{"ok":true,"value":{"primitiveId":"455db0dbdf03f9b2","designator":"R2"}},"after":{"value":"4.7k","fp":"0603","title":"R0603"}},"logs":[],"durationMs":1022}

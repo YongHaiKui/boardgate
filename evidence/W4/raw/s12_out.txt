@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"comps":{"R1":{"ok":true,"id":"a05d6be6ac785cb6","value":"10k"},"R2":{"ok":true,"id":"455db0dbdf03f9b2","value":"4.7k"},"C1":{"missing":"PRIMITIVE_NOT_FOUND"},"R3":{"ok":true,"id":"4907327fb5037388","value":"10k"}},"geom":"unexpected shape","wires":[],"geomRaw":{"ok":false,"error":{"code":"PARAM_REQUIRED","message":"primitiveId 必填"}}},"logs":[],"durationMs":9}

@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"attempts":[{"label":"key/value","r":{"ok":false,"error":{"code":"PARAM_REQUIRED","message":"没有给出任何可修改字段（valueVisible / keyVisible / x / y / rotation）；修改属性值请用 update 的 properties"}}},{"label":"attrKey/attrValue","r":{"ok":false,"error":{"code":"PARAM_REQUIRED","message":"key 必填"}}},{"label":"key+value+show","r":{"ok":true,"value":{"primitiveId":"4907327fb5037388","key":"Value"}}}]},"logs":[],"durationMs":5}

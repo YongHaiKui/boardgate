@@ -1,0 +1,135 @@
+{
+  "schema": "boardgate-diff/0.1",
+  "old": {
+    "root": "C:\\Users\\20679\\DoubaoWork\\chats\\2026-12-08\\new-chat-4\\boardgate\\tests\\fixtures\\w3_sample",
+    "index": "boardgate_w3_eprj3_eprj3.eprj3",
+    "index_sha256": "2ff44fbcab325e1ea2b1e5b0723e2be8707e3e181571a93796cfabb90b388313",
+    "format": "folder",
+    "netlist": {
+      "header": "PROTEL NETLIST 2.0",
+      "nets": 3
+    },
+    "project": "boardgate_w3_eprj3_eprj3"
+  },
+  "new": {
+    "root": "C:\\Users\\20679\\DoubaoWork\\chats\\2026-12-08\\new-chat-4\\boardgate\\tests\\fixtures\\w3_changed",
+    "index": "boardgate_w3_eprj3_eprj3.eprj3",
+    "index_sha256": "735d1dc55713cefad93a83189d7a9268f11abc6996ddac980ed7eb923fb193ca",
+    "format": "folder",
+    "netlist": {
+      "header": "PROTEL NETLIST 2.0",
+      "nets": 3
+    },
+    "project": "boardgate_w3_eprj3_eprj3"
+  },
+  "summary": {
+    "counts": {
+      "block": 1,
+      "warn": 4,
+      "info": 1
+    },
+    "kinds": {
+      "component_modified": 1,
+      "component_removed": 1,
+      "component_added": 1,
+      "net_pins_changed": 3
+    }
+  },
+  "notes": [
+    "R2 的 封装 有一侧缺失，未比对（客户端改值会把整张业务属性表写实，属正常现象）"
+  ],
+  "events": [
+    {
+      "kind": "component_removed",
+      "severity": "block",
+      "object_key": "8506e32d0c510fcb/4ad7a67c7cf33804",
+      "summary": "删除器件 C1（100nF，封装未标注）",
+      "before": {
+        "ref": "C1",
+        "value": "100nF",
+        "footprint": null
+      },
+      "evidence": {
+        "sheet_uuid": "8506e32d0c510fcb",
+        "symbol": "CapAcitance"
+      }
+    },
+    {
+      "kind": "component_modified",
+      "severity": "warn",
+      "object_key": "8506e32d0c510fcb/455db0dbdf03f9b2",
+      "summary": "R2 修改：值 10k → 4.7k",
+      "before": {
+        "value": "10k"
+      },
+      "after": {
+        "value": "4.7k"
+      },
+      "evidence": {
+        "footprint": "0603",
+        "sheet_uuid": "8506e32d0c510fcb"
+      }
+    },
+    {
+      "kind": "net_pins_changed",
+      "severity": "warn",
+      "object_key": "3V3",
+      "summary": "网络 3V3 引脚变化：加入 R3-1",
+      "before": [
+        "R1-1"
+      ],
+      "after": [
+        "R1-1",
+        "R3-1"
+      ],
+      "evidence": {}
+    },
+    {
+      "kind": "net_pins_changed",
+      "severity": "warn",
+      "object_key": "A",
+      "summary": "网络 A 引脚变化：离开 C1-1",
+      "before": [
+        "C1-1",
+        "R1-2",
+        "R2-1"
+      ],
+      "after": [
+        "R1-2",
+        "R2-1"
+      ],
+      "evidence": {}
+    },
+    {
+      "kind": "net_pins_changed",
+      "severity": "warn",
+      "object_key": "GND",
+      "summary": "网络 GND 引脚变化：离开 C1-2；加入 R3-2",
+      "before": [
+        "C1-2",
+        "R2-2"
+      ],
+      "after": [
+        "R2-2",
+        "R3-2"
+      ],
+      "evidence": {}
+    },
+    {
+      "kind": "component_added",
+      "severity": "info",
+      "object_key": "8506e32d0c510fcb/4907327fb5037388",
+      "summary": "新增器件 R3（10k，封装未标注）",
+      "after": {
+        "ref": "R3",
+        "value": "10k",
+        "footprint": null
+      },
+      "evidence": {
+        "sheet_uuid": "8506e32d0c510fcb",
+        "symbol": "电阻"
+      }
+    }
+  ],
+  "changes": 6
+}

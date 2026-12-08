@@ -63,11 +63,37 @@ boardgate parse tests/fixtures/w3_sample \
 #  "netlabels": 0, "wires": 5, "nets": 3, "warnings": 0}
 ```
 
-IR 字段定义与稳定键规则见 `docs/ir-v0.md`。
+比对两版工程，输出语义化变更事件（第三个可运行示例）：
+
+```bash
+boardgate diff tests/fixtures/w3_sample tests/fixtures/w3_changed \
+  --netlist-old tests/fixtures/w3_sample/netlist-truth.Protel2.txt \
+  --netlist-new tests/fixtures/w3_changed/netlist-truth.Protel2.txt --format md
+```
+
+```
+设计变更：1 阻断 / 4 警告 / 1 记录
+
+**阻断**
+- 删除器件 C1（100nF，封装未标注）
+
+**警告**
+- R2 修改：值 10k → 4.7k
+- 网络 3V3 引脚变化：加入 R3-1
+- 网络 A 引脚变化：离开 C1-1
+- 网络 GND 引脚变化：离开 C1-2；加入 R3-2
+
+**记录**
+- 新增器件 R3（10k，封装未标注）
+```
+
+`--fail-on block` 会在命中阻断级事件时以退出码 1 结束，可直接当 CI 的拦截开关。
+
+IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 ## 状态
 
-**W1 地基验证通过；W2 解析层落地；W3 夹具与连通性真值打通。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`、`evidence/W3/`。
+**W1 地基验证通过；W2 解析层落地；W3 夹具与连通性真值打通；W4 差分引擎落地。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`、`evidence/W3/`、`evidence/W4/`。
 
 已知约束：
 
@@ -83,6 +109,8 @@ IR 字段定义与稳定键规则见 `docs/ir-v0.md`。
 `tests/fixtures/w1_sample`、`tests/fixtures/w2_component` —— W1 真实工程目录与在其上注入位号的最小夹具（夹具已过官方 `format validate`，可用 `tools/make_component_fixture.py` 复现）。
 
 `tests/fixtures/w3_sample` —— 用 Source API 造的真实 `.eprj3` 工程：R1/R2/C1 三个系统库器件（10k / 10k / 100nF）+ 5 段导线 + 3 个网络（`3V3` / `A` / `GND`），并附引擎导出的 `netlist-truth.Protel2.txt` 作为连通性真值。三条网络分别是 `A = {R1-2, R2-1, C1-1}`、`3V3 = {R1-1}`、`GND = {R2-2, C1-2}`，文本路径解析结果必须与网表逐条对上。
+
+`tests/fixtures/w3_changed` —— 同一块板子的下一版，三处真实设计动作（都走 API 不是手改文本）：R2 值 10k → 4.7k、删除 C1（连带它的两段导线）、新增 R3 接 `3V3` 与 `GND`。它与 `w3_sample` 构成差分回归的唯一真值对。
 
 
 
