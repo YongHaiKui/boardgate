@@ -16,12 +16,15 @@ import json
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
-IR_SCHEMA = "boardgate-ir/0.1"
+IR_SCHEMA = "boardgate-ir/0.2"
 
 # 位号 / 值 / 器件名的属性键候选（不同来源工程的键名不完全一致，按顺序取第一个非空）
-REF_KEYS = ("Reference", "Designator", "@Reference", "Part Number")
+# 实测：客户端 Source API 写入的器件用 Designator / Value，手工画的旧工程用 Reference
+REF_KEYS = ("Designator", "Reference", "@Reference", "Part Number")
 VALUE_KEYS = ("Value", "@Value", "Name")
-DEVICE_KEYS = ("DeviceName",)
+DEVICE_KEYS = ("DeviceName", "Device")
+# 图纸类器件（图框/标题栏）不是电路器件，规则引擎必须排除，否则「位号缺失」类规则会误报
+DRAWING_PREFIXES = ("Drawing-Symbol", "Frame", "Title-Block", "TitleBlock")
 
 
 def _first(attrs: dict[str, Any], keys: tuple[str, ...]) -> str | None:
@@ -45,12 +48,15 @@ class Component:
     device_name: str | None      # 关联库器件名
     device_uuid: str | None
     footprint_name: str | None
-    part_id: str | None          # 多部件符号里选中的 PART
+    part_id: str | None          # 多部件符号里选中的 PART，形如「电阻.1」
     multi_part_group: str | None
     mirrored: bool
     rotation: float | None
     x: float | None
     y: float | None
+    symbol_name: str | None = None
+    # True 表示图框/标题栏这类非电气图形，差分与规则必须忽略
+    drawing: bool = False
     attrs: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -73,6 +79,8 @@ class Wire:
     id: str
     sheet_uuid: str
     points: list[dict[str, float]] = field(default_factory=list)
+    # 连接性名字：来自 WIRE 上的 NET 属性（客户端 addNetLabel / 网络标签落到这里）
+    net: str | None = None
 
     @property
     def endpoints(self) -> tuple[dict[str, float] | None, dict[str, float] | None]:
@@ -113,8 +121,10 @@ class Snapshot:
     components: list[Component] = field(default_factory=list)
     netlabels: list[NetLabel] = field(default_factory=list)
     wires: list[Wire] = field(default_factory=list)
-    # 只有在引擎路径（网表导出）下才有内容；文本路径下恒为空，差分引擎需按「连通性未知」处理
+    # 引擎路径：由网表导出的连通性真值；文本路径下为空，差分引擎需按「连通性未知」处理
     nets: list[dict[str, Any]] = field(default_factory=list)
+    # 引擎路径才有：网表里出现的器件在文本侧找不到对应器件时记在这里
+    netlist_only_refs: list[str] = field(default_factory=list)
     source: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     schema: str = IR_SCHEMA
@@ -132,3 +142,28 @@ class Snapshot:
             if c.ref:
                 out.setdefault(c.ref, []).append(c)
         return out
+
+    def electrical_components(self) -> list[Component]:
+        """排除图框/标题栏之后的真实器件。"""
+        return [c for c in self.components if not c.drawing]
+
+    def nets_by_name(self) -> dict[str, dict[str, Any]]:
+        return {n["name"]: n for n in self.nets}
+
+    def merge_netlist(self, netlist) -> None:
+        """把引擎导出的网表并进快照：填 nets，并交叉核对器件位号。
+
+        网表是连通性的唯一真值来源（文本侧的 WIRE/NET 属性只能说明「这根线叫什么」，
+        不能说明引脚是否真的接上），因此这一步是 W3 之后所有连通性规则的唯一入口。
+        """
+        self.nets = [n.to_dict() for n in netlist.nets]
+        self.source["netlist"] = {"header": netlist.header, "nets": len(netlist.nets)}
+        ir_refs = {c.ref for c in self.electrical_components() if c.ref}
+        nl_refs = netlist.refs()
+        missing = sorted(nl_refs - ir_refs)
+        if missing:
+            self.netlist_only_refs = missing
+            self.warnings.append(f"网表里有、原理图文本侧找不到的器件：{', '.join(missing)}")
+        extra = sorted(ir_refs - nl_refs)
+        if extra:
+            self.warnings.append(f"原理图文本侧有、网表里没有的器件：{', '.join(extra)}")
