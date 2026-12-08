@@ -85,6 +85,8 @@ def _component_from_record(record, sheet_uuid: str, attrs: dict[str, str]) -> Co
     device_name = device.get("name") if isinstance(device, dict) else None
     device_uuid = device.get("uuid") if isinstance(device, dict) else None
     footprint_name = footprint.get("name") if isinstance(footprint, dict) else None
+    # API 生成的工程里 FootprintName 为 null，但业务属性里存着供料封装（0603 / 0402），拿它兜底
+    footprint_name = footprint_name or _first(attrs, ("Supplier Footprint",))
 
     # 客户端 Source API 生成的工程里 DeviceName/FootprintName 常为 null，真正的库引用在 ATTR：
     # 'Symbol' / 'Device' / 'Footprint' 存的是 uuid，器件名只能从 DeviceName 或 partId 得到
@@ -284,6 +286,10 @@ def parse_project(project_path: str | os.PathLike[str]) -> Snapshot:
         lines_by_wire = _line_groups(page_doc)
 
         for rec in page_doc.records:
+            # 删除是软删除：记录仍在，payload 被写成 null（连带的 LINE/ATTR 也可能留着空壳）。
+            # 不跳过会把「删掉的器件/导线」当成空器件、空导线算进 IR。
+            if rec.payload is None:
+                continue
             if rec.type == "COMPONENT":
                 attrs = attrs_by_parent.get(str(rec.id), {})
                 snapshot.components.append(_component_from_record(rec, sheet_uuid, attrs))

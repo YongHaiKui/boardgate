@@ -6,9 +6,12 @@ import argparse
 import json
 import sys
 
+from .diff import BLOCK, INFO, WARN, diff_snapshots
 from .model import Snapshot
 from .parse.eprj3 import ProjectFormatError, parse_project
 from .parse.netlist import NetlistFormatError, read_netlist
+
+EXIT_FAIL_ON = 1
 
 
 def _cmd_parse(args: argparse.Namespace) -> int:
@@ -56,6 +59,40 @@ def _cmd_netlist(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load(project: str, netlist: str | None) -> Snapshot:
+    snapshot = parse_project(project)
+    if netlist:
+        snapshot.merge_netlist(read_netlist(netlist))
+    return snapshot
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    try:
+        old = _load(args.old, args.netlist_old)
+        new = _load(args.new, args.netlist_new)
+    except (ProjectFormatError, NetlistFormatError) as exc:
+        print(f"[boardgate] 解析失败：{exc}", file=sys.stderr)
+        return 2
+
+    result = diff_snapshots(old, new)
+
+    text = result.markdown() if args.format == "md" else result.to_json()
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        print(json.dumps(result.to_dict()["summary"], ensure_ascii=False))
+    else:
+        print(text)
+
+    if args.fail_on != "none":
+        threshold = {"block": BLOCK, "warn": WARN}[args.fail_on]
+        hit = [e for e in result.events if e.severity == BLOCK or (threshold == WARN and e.severity == WARN)]
+        if hit:
+            print(f"[boardgate] --fail-on {args.fail_on}：命中 {len(hit)} 条", file=sys.stderr)
+            return EXIT_FAIL_ON
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="boardgate", description="给 .eprj3 工程做合并前设计门禁")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -72,6 +109,19 @@ def build_parser() -> argparse.ArgumentParser:
     n = sub.add_parser("netlist", help="单独解析 Protel2 网表，输出器件与网络结构")
     n.add_argument("netlist", help="网表文件路径")
     n.set_defaults(func=_cmd_netlist)
+
+    d = sub.add_parser("diff", help="比对两个 .eprj3 工程，输出语义化变更事件")
+    d.add_argument("old", help="旧版工程目录（通常是 git checkout 出来的基线）")
+    d.add_argument("new", help="新版工程目录")
+    d.add_argument("--netlist-old", help="旧版网表；给了才会比网络与引脚归属")
+    d.add_argument("--netlist-new", help="新版网表")
+    d.add_argument("-o", "--out", help="输出文件路径；省略则打印到 stdout")
+    d.add_argument("--format", choices=("json", "md"), default="json", help="输出格式，默认 json")
+    d.add_argument(
+        "--fail-on", choices=("none", "warn", "block"), default="none",
+        help="命中该级别及以上事件时以退出码 1 返回（给 CI 用），默认 none",
+    )
+    d.set_defaults(func=_cmd_diff)
 
     return ap
 
