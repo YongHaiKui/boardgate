@@ -1,0 +1,10 @@
+# 统一换行，避免 Windows CRLF 干扰 .eprj3 文本比对
+* text=auto eol=lf
+*.eprj3 text eol=lf
+*.esch2 text eol=lf
+*.epcb2 text eol=lf
+*.epan2 text eol=lf
+*.png binary
+*.jpg binary
+*.xlsx binary
+*.zip binary
