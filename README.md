@@ -35,6 +35,8 @@ BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件
 | 差分 | 两个 commit 的 IR 比对 → 语义化变更事件 | 否 |
 | 门禁 | 规则引擎 + GitHub Actions + PR 评论 | 否（DRC 导出环节需客户端） |
 
+判定链是 `IR → 差分事件 → 规则 finding → verdict(block/warn/pass)`，每一层都是纯函数、有单测、结论可复现。`boardgate demo` 用仓库自带的两版真实工程把这条链跑通，评委不需要装嘉立创EDA客户端。
+
 **AI 只做叙述，不做判定。** 判定交给确定性规则与 DRC 工具，保证结论可复现、不漏判、不臆造；模型负责把变更翻成可读 changelog、解释拦截原因、检索历史相似变更。
 
 ## 快速开始
@@ -89,11 +91,39 @@ boardgate diff tests/fixtures/w3_sample tests/fixtures/w3_changed \
 
 `--fail-on block` 会在命中阻断级事件时以退出码 1 结束，可直接当 CI 的拦截开关。
 
+规则门禁（第四个可运行示例，仓库自带夹具，**不需要桌面客户端**）：
+
+```bash
+boardgate demo
+```
+
+```
+## 🔴 设计门禁 · BoardGate（演示：真实两版工程）：2 阻断 / 1 警告 / 0 提示
+
+**阻断**
+- `R001` **删除器件**：删除器件 C1（100nF，封装未标注）；器件身份（Unique ID）随删除销毁，PCB 关联会断，需走 replace 而非 remove + add。
+- `R002` **GND 去耦被清空**：GND 上的去耦电容 C1 全部消失（1 → 0），电源阻抗在该节点失去旁路，需确认是否有意为之。
+
+**警告**
+- `R003` **R2 值变更**：R2 修改：值 10k → 4.7k；影响阻抗/时间常数，需复核并同步 BOM 与丝印。
+
+_判定由确定性规则产出，模型不参与；结论可复现。verdict = `block`_
+```
+
+对真实工程跑门禁（CI 用法，命中阻断时退出码 1）：
+
+```bash
+boardgate gate base/ head/ --netlist-old base/netlist.txt --netlist-new head/netlist.txt -o gate.md
+boardgate gate base/ head/ --format json            # 给机器消费
+```
+
+`.github/workflows/boardgate.yml` 是可直接用的 Actions 模板：`selftest` 跑全部单测 + 演示门禁（任何 PR 都跑，无需配置）；`gate` 在配置仓库变量 `BOARDGATE_PROJECT`（工程相对路径）与两版网表后才启用真项目拦截。规则表与加规则的写法见 `docs/rules-v0.md`。
+
 IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 ## 状态
 
-**W1 地基验证通过；W2 解析层落地；W3 夹具与连通性真值打通；W4 差分引擎落地。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`、`evidence/W3/`、`evidence/W4/`。
+**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁（8 条规则 + PR 评论 + Actions 模板 + `demo` 离线演示）均已落地，51 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W5/`。
 
 已知约束：
 

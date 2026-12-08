@@ -1,0 +1,62 @@
+# 规则门禁：从变更事件到「拦不拦」（boardgate-gate/0.1）
+
+规则层的输入是差分事件（`boardgate-diff/0.1`）与两份 IR 快照，输出是**结论 + 理由**。
+所有判定都是确定性函数：同样的输入永远同样的输出，没有模型参与，可复现、可单测。
+
+## 只判变更，不做体检
+
+PR 门禁要回答的是「**这次合并**引入了什么」，不是「这块板子历来所有的毛病」。
+所以规则都挂在差分事件上：没有事件就没有判定。整板体检（字符密度、丝印、叠层预算这类）
+属于另一个入口（`--audit`），不在本层。
+
+## 现有规则
+
+| ID | 标题 | 触发 | 默认严重度 | 为什么 |
+|---|---|---|---|---|
+| R001 | 禁止在合并中删除器件 | `component_removed` | **block** | 删除会销毁 `Unique ID`，与 PCB 的关联断掉；确需变更型号应走 `replace` |
+| R002 | 电源/地网络去耦不得清空 | `net_pins_changed` / `net_removed` 命中电源或地网络 | 清空=**block**，减少=warn | 去耦电容掉 0 等于该节点失去旁路，打样回来才发现 |
+| R003 | 无源器件值变更需复核 | `component_modified` 含 `value` | 电容/电阻=warn，其余=info | 值变化会改阻抗与时间常数，且必须同步 BOM/丝印 |
+| R004 | 封装变更需同步钢网 | `component_modified` 含 `footprint_name` | warn | 封装从 0402 改 0603，钢网开孔与贴装都得跟着变 |
+| R005 | 网络改名要同步固件与丝印 | `net_renamed` / `net_removed` | warn | 固件宏、测试点标注引用旧名会静默失配 |
+| R006 | 网表必须与原理图同版 | `netlist_only_refs` 非空 → block；缺网表 → info | block / info | 用错版网表判定连通性比不判更危险；缺网表必须显式降级 |
+| R007 | 引脚不得悬空 | `pin_disconnected` | warn | 确认是刻意 NC 还是漏连 |
+| R008 | 位号不得重复 | 新版电气器件位号重复 | **block** | 重名位号会让 BOM 与贴片位号表直接冲突 |
+
+电源网络识别：名字命中 `VCC/VDD/VBAT/VBUS/3V3/5V/12V/1V8/2V5` 或形如 `+12V`；
+地网络是 `GND/AGND/DGND/VSS`。器件粗分类（cap/res/other）依据符号名与值文本，
+因为离线文本路径拿不到官方器件类别字段。
+
+## 结论
+
+```
+block  ← 存在任一 block 级 finding（CI 退出码 1）
+warn   ← 无 block，但有 warn
+pass   ← 只剩 info 或无 finding
+```
+
+`--exit-zero` 可以只出报告不拦（用于先灰度上线，观察误拦率）。
+
+## 降级纪律
+
+连通性只有两侧都有网表才判。缺一侧时 R002/R007 全部跳过，R006 出一条 info
+「连通性未比对」。**降级必须是显式的**：报告里看得见，而不是默认通过。
+
+## 加一条规则
+
+```python
+@rule("R009", "标题")
+def rule_xxx(ctx: RuleContext) -> list[Finding]:
+    return [Finding("R009", WARN, "标题", "人话解释", ["事件kind"], [对象键]) for e in ctx.events("...")]
+```
+
+写进 `src/boardgate/rules.py` 即自动注册；再补一条单测（真值对或 deepcopy 造边界）即可。
+
+## 输出
+
+```bash
+boardgate gate old/ new/ --netlist-old a.txt --netlist-new b.txt -o gate.md   # 默认 md
+boardgate gate old/ new/ --format json                                        # 机器消费
+boardgate demo                                                               # 用仓库夹具跑，无需客户端
+```
+
+`markdown()` 产出的就是可以直接贴到 PR 评论里的那段（含阻断/警告/提示三档与实际 verdict）。

@@ -5,11 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from .diff import BLOCK, INFO, WARN, diff_snapshots
 from .model import Snapshot
 from .parse.eprj3 import ProjectFormatError, parse_project
 from .parse.netlist import NetlistFormatError, read_netlist
+from .rules import run_rules
 
 EXIT_FAIL_ON = 1
 
@@ -56,6 +58,52 @@ def _cmd_netlist(args: argparse.Namespace) -> int:
         print(f"[boardgate] 网表解析失败：{exc}", file=sys.stderr)
         return 2
     print(json.dumps(netlist.to_dict(), ensure_ascii=False, indent=2))
+    return 0
+
+
+def _gate_on(old_path: str, new_path: str, old_nl: str | None, new_nl: str | None):
+    old = _load(old_path, old_nl)
+    new = _load(new_path, new_nl)
+    result = diff_snapshots(old, new)
+    return run_rules(old, new, result)
+
+
+def _cmd_gate(args: argparse.Namespace) -> int:
+    try:
+        report = _gate_on(args.old, args.new, args.netlist_old, args.netlist_new)
+    except (ProjectFormatError, NetlistFormatError) as exc:
+        print(f"[boardgate] 解析失败：{exc}", file=sys.stderr)
+        return 2
+
+    text = report.markdown() if args.format == "md" else json.dumps(report.to_dict(), ensure_ascii=False, indent=2)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        print(json.dumps({"verdict": report.verdict(), "counts": report.counts()}, ensure_ascii=False))
+    else:
+        print(text)
+
+    if args.exit_zero:
+        return 0
+    return EXIT_FAIL_ON if report.blocked else 0
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    root = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
+    base = root / "w3_sample"
+    changed = root / "w3_changed"
+    try:
+        report = _gate_on(
+            str(base), str(changed),
+            str(base / "netlist-truth.Protel2.txt"),
+            str(changed / "netlist-truth.Protel2.txt"),
+        )
+    except (ProjectFormatError, NetlistFormatError) as exc:
+        print(f"[boardgate] 演示夹具缺失或损坏：{exc}", file=sys.stderr)
+        return 2
+    print(report.markdown("设计门禁 · BoardGate（演示：真实两版工程）") if args.format == "md"
+          else json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    print(f"\n[boardgate] verdict = {report.verdict()}（演示数据，不依赖桌面客户端）", file=sys.stderr)
     return 0
 
 
@@ -122,6 +170,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="命中该级别及以上事件时以退出码 1 返回（给 CI 用），默认 none",
     )
     d.set_defaults(func=_cmd_diff)
+
+    g = sub.add_parser("gate", help="跑规则门禁：阻断/警告/提示 + PR 评论 markdown")
+    g.add_argument("old", help="旧版工程目录（基线）")
+    g.add_argument("new", help="新版工程目录")
+    g.add_argument("--netlist-old")
+    g.add_argument("--netlist-new")
+    g.add_argument("-o", "--out")
+    g.add_argument("--format", choices=("json", "md"), default="md", help="默认 md（直接贴 PR）")
+    g.add_argument("--exit-zero", action="store_true", help="即使有阻断也退 0（只报告不拦）")
+    g.set_defaults(func=_cmd_gate)
+
+    m = sub.add_parser("demo", help="用仓库自带的两版夹具跑门禁，不依赖桌面客户端")
+    m.add_argument("--format", choices=("json", "md"), default="md")
+    m.set_defaults(func=_cmd_demo)
 
     return ap
 
