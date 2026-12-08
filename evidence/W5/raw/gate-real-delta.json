@@ -1,0 +1,64 @@
+{
+  "schema": "boardgate-gate/0.1",
+  "verdict": "block",
+  "counts": {
+    "block": 2,
+    "warn": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "rule": "R001",
+      "severity": "block",
+      "title": "删除器件",
+      "detail": "删除器件 C1（100nF，封装未标注）；器件身份（Unique ID）随删除销毁，PCB 关联会断，需走 replace 而非 remove + add。",
+      "events": [
+        "component_removed"
+      ],
+      "objects": [
+        "8506e32d0c510fcb/4ad7a67c7cf33804"
+      ]
+    },
+    {
+      "rule": "R002",
+      "severity": "block",
+      "title": "GND 去耦被清空",
+      "detail": "GND 上的去耦电容 C1 全部消失（1 → 0），电源阻抗在该节点失去旁路，需确认是否有意为之。",
+      "events": [
+        "net_pins_changed",
+        "net_removed"
+      ],
+      "objects": [
+        "GND"
+      ]
+    },
+    {
+      "rule": "R003",
+      "severity": "warn",
+      "title": "R2 值变更",
+      "detail": "R2 修改：值 10k → 4.7k；影响阻抗/时间常数，需复核并同步 BOM 与丝印。",
+      "events": [
+        "component_modified"
+      ],
+      "objects": [
+        "8506e32d0c510fcb/455db0dbdf03f9b2"
+      ]
+    }
+  ],
+  "diff_summary": {
+    "counts": {
+      "block": 1,
+      "warn": 4,
+      "info": 1
+    },
+    "kinds": {
+      "component_modified": 1,
+      "component_removed": 1,
+      "component_added": 1,
+      "net_pins_changed": 3
+    }
+  },
+  "notes": [
+    "R2 的封装有一侧缺失，未比对（客户端改值会把整张业务属性表写实，属正常现象）"
+  ]
+}

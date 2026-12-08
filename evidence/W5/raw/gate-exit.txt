@@ -1,0 +1,2 @@
+{"verdict": "block", "counts": {"block": 2, "warn": 1, "info": 0}}
+gate exit = 1
