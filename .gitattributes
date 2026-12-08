@@ -4,6 +4,7 @@
 *.esch2 text eol=lf
 *.epcb2 text eol=lf
 *.epan2 text eol=lf
+*.eprj2 binary
 *.png binary
 *.jpg binary
 *.xlsx binary
