@@ -156,11 +156,39 @@ BOM 变更：5 项（29 行 → 29 行）
 
 把 BOM 接进门禁：`boardgate gate old/ new/ --bom-old a.csv --bom-new b.csv`，差异会变成 `R009` 的警告。
 
+PCB 侧（`.epcb2` 的铜层与走线，走线身份按几何 `(net, layer, start, end)` 对齐）：
+
+```bash
+boardgate gate tests/fixtures/w7_pcb tests/fixtures/w7_pcb_changed \
+  --netlist-old tests/fixtures/w7_pcb/netlist-truth.Protel2.txt \
+  --netlist-new tests/fixtures/w7_pcb_changed/netlist-truth.Protel2.txt
+```
+
+```
+## 🔴 设计门禁 · BoardGate：1 阻断 / 1 警告 / 0 提示
+
+**阻断**
+- `R010` **走线改细到工艺下限以下**：走线 3V3 L1 宽度 6 → 4 mil；线宽变细会抬升电流密度与阻抗，需确认载流与工艺余量。
+
+**警告**
+- `R010` **走线改细**：走线 GND L1 宽度 10 → 8 mil；线宽变细会抬升电流密度与阻抗，需确认载流与工艺余量。
+```
+
+同一对夹具的整板体检（`A006` 抓低于工艺下限的走线）：
+
+```bash
+boardgate audit tests/fixtures/w7_pcb_changed --netlist tests/fixtures/w7_pcb_changed/netlist-truth.Protel2.txt
+```
+
+```
+- `A006` **走线低于工艺下限**：1 条走线宽度小于 6 mil（3V3 L1 4mil），嘉立创常规工艺做不出来或需加价。
+```
+
 IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 ## 状态
 
-**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁；W6 整板体检（A001–A005）+ BOM 层（真实导出格式解析 + R009 + 两版夹具）均已落地，62 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W6/`。
+**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁；W6 整板体检（A001–A005）+ BOM 层（真实导出格式解析 + R009 + 两版夹具）；W7 PCB 侧（`.epcb2` 走线与铜层解析 + 4 类 PCB 差分事件 + R010/R011 + A006/A007）均已落地，76 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W7/`。
 
 已知约束：
 
@@ -168,6 +196,8 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 - 读取侧对 `.eprj2` / `.eprj3` 双格式通用；`.eprj2 → .eprj3` 无可编程转换路径，转换属 GUI 一次性动作，不在 CI 承诺范围内。
 - 文本解析路径拿不到真实连通性，`nets` 恒为空；涉及网络的规则在离线模式下降级为 `skipped`，不默认通过。要拿到连通性必须并引擎导出的网表（`--netlist`）。
 - 客户端生成的 `.esch2` 里导线几何与网络名是分开存的：几何在 `LINE` 记录（`lineGroup` 指回 `WIRE` id），网络名在 `WIRE` 的 `NET` 属性上。解析器已按这个形状处理。
+- `.epcb2` 的 `LINE` 记录里 `width` 单位是 **mil**，`netName` 直接写在载荷里；铜层必须按「`layerType ∈ {TOP, BOTTOM, INNER*, SIGNAL*}` 且 `use=true`」判定（实测 `LAYER` 表把 1–361 全列出来，只有 `use` 为真的那几层才是真铜）。
+- PCB 侧目前只覆盖走线与铜层数；焊盘、过孔、铺铜、阻抗规则尚未进 IR。
 
 ## 测试样例
 
@@ -182,6 +212,8 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 
 `tests/fixtures/bom_eis_v1.csv` / `bom_eis_v2.csv` —— 由客户端 `sch_ManufactureData.getBomFile(name,'csv')` 从上面那块 EIS 板真实导出的 BOM（UTF-16LE、tab 分隔、10 列、29 行料号），v2 由 `tools/make_bom_fixture.py` 派生（删 C2、R3 组 1k→2.2k、加 C24），用于 BOM 差分与 `R009` 的回归。
+
+`tests/fixtures/w7_pcb` / `w7_pcb_changed` —— 在 `w3_changed` 上把 PCB 真正画起来的夹具：v1 用 `pcb_PrimitiveLine.create` 画三条走线（`3V3` 6mil / `GND` 10mil / `A` 20mil，均在顶层 L1，铜层 2 层）；v2 用 `modify` 改细（`3V3` → 4mil、`GND` → 8mil）并用 `create` 在底层新增一条 `GND` 12mil。两版都由客户端落盘，不是手写文本，用于 `R010`/`R011` 与 `A006`/`A007` 的回归。
 
 
 

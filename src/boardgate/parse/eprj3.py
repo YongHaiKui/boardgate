@@ -33,6 +33,7 @@ from ..model import (
     Wire,
     _first,
 )
+from .pcb import PcbSnapshot, merge_pcb, parse_pcb_document
 from .records import Document, read_documents, tolerant_json
 
 PAGE_DOC_TYPE = "SCH_PAGE"
@@ -331,4 +332,33 @@ def parse_project(project_path: str | os.PathLike[str]) -> Snapshot:
         sheet.wire_count = sum(1 for w in snapshot.wires if w.sheet_uuid == sheet_uuid)
         snapshot.sheets.append(sheet)
 
+    snapshot.pcb = _parse_pcb_files(base, pcbs, snapshot)
     return snapshot
+
+
+def _parse_pcb_files(base: Path, pcbs: list[dict], snapshot: Snapshot) -> "PcbSnapshot | None":
+    """解析工程下所有 `.epcb2`。profile 里列了就按 title 取文件，没列就扫 pcb 目录兜底。"""
+    files: list[Path] = []
+    for meta in pcbs:
+        title = meta.get("title") or meta.get("uuid")
+        if not title:
+            continue
+        candidate = base / "pcb" / f"{title}.epcb2"
+        if candidate.exists():
+            files.append(candidate)
+        else:
+            snapshot.warnings.append(f"PCB 文件缺失：pcb/{title}.epcb2")
+    if not files:
+        files = sorted((base / "pcb").glob("*.epcb2")) if (base / "pcb").is_dir() else []
+    if not files:
+        return None
+
+    parsed = []
+    for path in files:
+        docs = read_documents(path)
+        pcb_doc = next((d for d in docs if (d.doc_type or "").upper() == "PCB"), None)
+        if pcb_doc is None:
+            snapshot.warnings.append(f"未找到 PCB 文档：{path.name}")
+            continue
+        parsed.append(parse_pcb_document(pcb_doc, source=str(path.relative_to(base))))
+    return merge_pcb(parsed) if parsed else None

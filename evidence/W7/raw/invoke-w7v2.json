@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"steps":["saved"],"docReady":true,"before":[{"id":"db0746cb4fb7e15d","net":"3V3","w":6},{"id":"0a596084e30fb9ac","net":"GND","w":10},{"id":"3f7997855bc3e14b","net":"A","w":20}],"added":{"id":"6328632095b34431","width":12},"after":[{"id":"db0746cb4fb7e15d","net":"3V3","layer":1,"w":4},{"id":"0a596084e30fb9ac","net":"GND","layer":1,"w":8},{"id":"3f7997855bc3e14b","net":"A","layer":1,"w":20},{"id":"6328632095b34431","net":"GND","layer":2,"w":12}]},"logs":[],"durationMs":749}

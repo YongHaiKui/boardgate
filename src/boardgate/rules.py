@@ -275,6 +275,37 @@ def rule_bom_drift(ctx: RuleContext) -> list[Finding]:
     return out
 
 
+MIN_TRACK_MIL = 6.0   # 嘉立创常规工艺最小线宽（2 层板 1oz 铜）
+
+
+@rule("R010", "走线不得改细到工艺下限以下")
+def rule_track_width(ctx: RuleContext) -> list[Finding]:
+    out = []
+    for e in ctx.events("pcb_track_width_changed"):
+        before, after = e.before, e.after
+        if isinstance(before, (int, float)) and isinstance(after, (int, float)) and after < before:
+            violated = after < MIN_TRACK_MIL
+            out.append(
+                Finding(
+                    "R010", BLOCK if violated else WARN,
+                    "走线改细" + ("到工艺下限以下" if violated else ""),
+                    f"{e.summary}；线宽变细会抬升电流密度与阻抗，需确认载流与工艺余量。",
+                    ["pcb_track_width_changed"], [e.object_key],
+                )
+            )
+    return out
+
+
+@rule("R011", "铜层数变化要重报打样")
+def rule_copper_layers(ctx: RuleContext) -> list[Finding]:
+    return [
+        Finding("R011", WARN, "铜层数变化",
+                f"{e.summary}；层数变更会让打样报价与叠层参数整体失效。",
+                ["pcb_copper_layers_changed"], [e.object_key])
+        for e in ctx.events("pcb_copper_layers_changed")
+    ]
+
+
 # ---------------------------------------------------------------- 汇总
 
 

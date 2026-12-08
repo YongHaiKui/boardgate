@@ -149,7 +149,52 @@ def diff_snapshots(old: Snapshot, new: Snapshot) -> DiffResult:
     _diff_sheets(old, new, result)
     _diff_components(old, new, result)
     _diff_nets(old, new, result)
+    _diff_pcb(old, new, result)
     return result
+
+
+def _diff_pcb(old: Snapshot, new: Snapshot, result: DiffResult) -> None:
+    """PCB 侧：铜层数与走线。走线以几何为身份（同一位置改线宽 = 同一条线）。"""
+    old_pcb, new_pcb = old.pcb, new.pcb
+    if old_pcb is None and new_pcb is None:
+        return
+    if old_pcb is None or new_pcb is None:
+        result.notes.append("有一侧没有 PCB 文件，PCB 类判定跳过")
+        return
+
+    old_layers = len(old_pcb.in_use_copper())
+    new_layers = len(new_pcb.in_use_copper())
+    if old_layers != new_layers:
+        result.events.append(
+            ChangeEvent("pcb_copper_layers_changed", WARN, "layers",
+                        f"铜层数 {old_layers} → {new_layers}（打样价格与叠层都要重报）",
+                        before=old_layers, after=new_layers)
+        )
+
+    old_map = {t.geometry_key: t for t in old_pcb.tracks}
+    new_map = {t.geometry_key: t for t in new_pcb.tracks}
+    for key in sorted(set(new_map) - set(old_map), key=str):
+        t = new_map[key]
+        result.events.append(
+            ChangeEvent("pcb_track_added", INFO, t.id,
+                        f"新增走线 {t.net or '(无名)'} L{t.layer_id} 宽度 {t.width_mil:g} mil",
+                        after={"net": t.net, "layer": t.layer_id, "width": t.width_mil})
+        )
+    for key in sorted(set(old_map) - set(new_map), key=str):
+        t = old_map[key]
+        result.events.append(
+            ChangeEvent("pcb_track_removed", WARN, t.id,
+                        f"删除走线 {t.net or '(无名)'} L{t.layer_id} 宽度 {t.width_mil:g} mil",
+                        before={"net": t.net, "layer": t.layer_id, "width": t.width_mil})
+        )
+    for key in sorted(set(old_map) & set(new_map), key=str):
+        a, b = old_map[key], new_map[key]
+        if a.width_mil != b.width_mil:
+            result.events.append(
+                ChangeEvent("pcb_track_width_changed", WARN, b.id,
+                            f"走线 {b.net or '(无名)'} L{b.layer_id} 宽度 {a.width_mil:g} → {b.width_mil:g} mil",
+                            before=a.width_mil, after=b.width_mil)
+            )
 
 
 def _diff_sheets(old: Snapshot, new: Snapshot, result: DiffResult) -> None:

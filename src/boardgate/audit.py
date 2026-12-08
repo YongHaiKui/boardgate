@@ -15,7 +15,8 @@ from typing import Any, Callable
 
 from .diff import BLOCK, INFO, WARN
 from .model import Snapshot
-from .rules import Finding, GateReport, caps_on_net, component_kind, is_power_net, is_ground_net
+from .rules import (MIN_TRACK_MIL, Finding, GateReport, caps_on_net, component_kind,
+                    is_ground_net, is_power_net)
 
 AuditFn = Callable[[Snapshot], list[Finding]]
 
@@ -105,6 +106,40 @@ def a005_netlist_mismatch(snap: Snapshot) -> list[Finding]:
     return []
 
 
+@audit_rule("A006", "走线宽度不得低于工艺下限")
+def a006_track_width(snap: Snapshot) -> list[Finding]:
+    if snap.pcb is None or not snap.pcb.tracks:
+        return []
+    thin = [t for t in snap.pcb.tracks if t.width_mil < MIN_TRACK_MIL]
+    if not thin:
+        return []
+    detail = "、".join(f"{t.net or '(无名)'} L{t.layer_id} {t.width_mil:g}mil" for t in thin[:5])
+    return [
+        Finding("A006", WARN, "走线低于工艺下限",
+                f"{len(thin)} 条走线宽度小于 {MIN_TRACK_MIL:g} mil（{detail}"
+                f"{' …' if len(thin) > 5 else ''}），嘉立创常规工艺做不出来或需加价。",
+                [], [t.id for t in thin[:5]])
+    ]
+
+
+@audit_rule("A007", "原理图网络在 PCB 上必须有走线")
+def a007_unrouted_net(snap: Snapshot) -> list[Finding]:
+    """只在 PCB 已经开始布线（≥1 条走线）时判，避免空 PCB 的工程被刷屏。"""
+    if snap.pcb is None or not snap.pcb.tracks:
+        return []
+    routed = set(snap.pcb.tracks_by_net())
+    schematic_nets = {n["name"] for n in snap.nets if n.get("name")}
+    missing = sorted(schematic_nets - routed)
+    if not missing:
+        return []
+    return [
+        Finding("A007", WARN, "网络未布线",
+                f"原理图里有、PCB 上没有走线的网络：{', '.join(missing)}。"
+                "确认是未布完还是漏同步。",
+                [], missing)
+    ]
+
+
 def audit_snapshot(snap: Snapshot) -> GateReport:
     report = GateReport(schema="boardgate-audit/0.1")
     for _id, _title, fn in AUDIT_RULES:
@@ -123,3 +158,4 @@ def audit_to_dict(report: GateReport, snap: Snapshot) -> dict[str, Any]:
         "wires": len(snap.wires),
     }
     return data
+

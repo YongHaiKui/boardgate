@@ -87,7 +87,7 @@ class ProjectParseTest(unittest.TestCase):
 
     def test_snapshot_serialises(self):
         text = self.snap.to_json()
-        self.assertIn('"schema": "boardgate-ir/0.2"', text)
+        self.assertIn('"schema": "boardgate-ir/0.3"', text)
         self.assertIn("Drawing-Symbol_A4", text)
 
 
@@ -119,3 +119,4 @@ class ComponentFixtureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

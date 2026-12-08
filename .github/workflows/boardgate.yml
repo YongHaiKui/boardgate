@@ -23,6 +23,14 @@ jobs:
             --netlist tests/fixtures/w3_sample/netlist-truth.Protel2.txt || true
       - name: BOM 差分（客户端真实导出）
         run: boardgate bom tests/fixtures/bom_eis_v1.csv tests/fixtures/bom_eis_v2.csv || true
+      - name: PCB 差分与线宽门禁（客户端真实绘制的两版）
+        run: |
+          boardgate diff tests/fixtures/w7_pcb tests/fixtures/w7_pcb_changed --format md || true
+          boardgate gate tests/fixtures/w7_pcb tests/fixtures/w7_pcb_changed \
+            --netlist-old tests/fixtures/w7_pcb/netlist-truth.Protel2.txt \
+            --netlist-new tests/fixtures/w7_pcb_changed/netlist-truth.Protel2.txt || true
+          boardgate audit tests/fixtures/w7_pcb_changed \
+            --netlist tests/fixtures/w7_pcb_changed/netlist-truth.Protel2.txt || true
       - name: 演示门禁（真实两版夹具）
         run: |
           boardgate demo | tee gate-demo.md

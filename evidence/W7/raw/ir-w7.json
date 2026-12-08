@@ -1,0 +1,419 @@
+{
+  "project": {
+    "name": "boardgate_w3_eprj3_eprj3",
+    "file": "boardgate_w3_eprj3_eprj3.eprj3",
+    "format": "folder",
+    "boards": [
+      {
+        "uuid": "28a183b0a918cf42",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    ],
+    "pcbs": [
+      {
+        "uuid": "eee8dd550d4f809e",
+        "title": "PCB1",
+        "board": "28a183b0a918cf42",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796741085834",
+        "updateTime": 1796741085834
+      }
+    ]
+  },
+  "sheets": [
+    {
+      "uuid": "8506e32d0c510fcb",
+      "title": "P1",
+      "schematic_uuid": "689789b112ecb3f5",
+      "schematic_name": "Schematic1",
+      "board_uuid": null,
+      "file": "sch\\Schematic1\\P1.esch2",
+      "doc_types": [
+        "SYMBOL",
+        "SYMBOL",
+        "FOOTPRINT",
+        "DEVICE",
+        "DEVICE",
+        "BLOB",
+        "SCH_PAGE"
+      ],
+      "component_count": 4,
+      "netlabel_count": 0,
+      "wire_count": 5
+    }
+  ],
+  "components": [
+    {
+      "id": "6c7ef6cd14a6b49c",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "ref": null,
+      "value": null,
+      "device_name": "Drawing-Symbol_A4",
+      "device_uuid": "84e91992db3a3e9a",
+      "footprint_name": null,
+      "part_id": "pid8a0e77bacb214e",
+      "multi_part_group": null,
+      "mirrored": false,
+      "rotation": 0,
+      "x": 0,
+      "y": 0,
+      "symbol_name": null,
+      "drawing": true,
+      "attrs": {
+        "Symbol": "2ed74fcac041c04e",
+        "Device": "84e91992db3a3e9a",
+        "Company": "嘉立创EDA",
+        "Drawed": "",
+        "Reviewed": "",
+        "Part Number": "",
+        "Version": "V1.0",
+        "Page Size": "A4",
+        "@Project Name": "boardgate_w3_eprj3_eprj3",
+        "@Page Count": "1",
+        "@Update Date": "2026-12-08",
+        "@Create Date": "2026-12-08",
+        "@Schematic Name": "Schematic1",
+        "@Page No": "1",
+        "@Page Name": "P1",
+        "Description": "",
+        "Name": "",
+        "@Create Time": "21:26:44",
+        "@Update Time": "21:26:44",
+        "Border": "1",
+        "Width": "1170",
+        "Height": "825",
+        "Region Start": "1",
+        "X Region Count": "6",
+        "Y Region Count": "4",
+        "Blade Width": "10",
+        "Color": "",
+        "Title Block Position": "3",
+        "Title Block": "1",
+        "@Board Name": ""
+      }
+    },
+    {
+      "id": "a05d6be6ac785cb6",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "ref": "R1",
+      "value": "10k",
+      "device_name": "36320f8871c2e262",
+      "device_uuid": "36320f8871c2e262",
+      "footprint_name": null,
+      "part_id": "电阻.1",
+      "multi_part_group": null,
+      "mirrored": false,
+      "rotation": 0,
+      "x": 100,
+      "y": 100,
+      "symbol_name": "电阻",
+      "drawing": false,
+      "attrs": {
+        "Symbol": "921e61ab6eba4a17",
+        "Device": "36320f8871c2e262",
+        "Unique ID": "gge1",
+        "Footprint": "",
+        "Designator": "R1",
+        "Supplier Footprint": "",
+        "3D Model": "",
+        "3D Model Title": "",
+        "3D Model Transform": "",
+        "Value": "10k",
+        "Name": "",
+        "Description": "",
+        "Reuse Block": "",
+        "Group ID": "",
+        "Channel ID": ""
+      }
+    },
+    {
+      "id": "455db0dbdf03f9b2",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "ref": "R2",
+      "value": "4.7k",
+      "device_name": "36320f8871c2e262",
+      "device_uuid": "36320f8871c2e262",
+      "footprint_name": "0603",
+      "part_id": "电阻.1",
+      "multi_part_group": null,
+      "mirrored": false,
+      "rotation": 0,
+      "x": 300,
+      "y": 100,
+      "symbol_name": "电阻",
+      "drawing": false,
+      "attrs": {
+        "Symbol": "921e61ab6eba4a17",
+        "Device": "36320f8871c2e262",
+        "Unique ID": "gge2",
+        "Footprint": "",
+        "Designator": "R2",
+        "Supplier Footprint": "0603",
+        "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+        "3D Model Title": "R0603",
+        "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+        "Value": "4.7k",
+        "Name": "={Value}",
+        "Description": "",
+        "Reuse Block": "",
+        "Group ID": "",
+        "Channel ID": "",
+        "Convert to PCB": "yes",
+        "Add into BOM": "yes"
+      }
+    },
+    {
+      "id": "4907327fb5037388",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "ref": "R3",
+      "value": "10k",
+      "device_name": "36320f8871c2e262",
+      "device_uuid": "36320f8871c2e262",
+      "footprint_name": null,
+      "part_id": "电阻.1",
+      "multi_part_group": null,
+      "mirrored": false,
+      "rotation": 0,
+      "x": 200,
+      "y": 200,
+      "symbol_name": "电阻",
+      "drawing": false,
+      "attrs": {
+        "Symbol": "921e61ab6eba4a17",
+        "Device": "36320f8871c2e262",
+        "Unique ID": "gge3",
+        "Footprint": "",
+        "Designator": "R3",
+        "Supplier Footprint": "",
+        "3D Model": "",
+        "3D Model Title": "",
+        "3D Model Transform": "",
+        "Value": "10k",
+        "Name": "",
+        "Description": "",
+        "Reuse Block": "",
+        "Group ID": "",
+        "Channel ID": ""
+      }
+    }
+  ],
+  "netlabels": [],
+  "wires": [
+    {
+      "id": "c2be7d5269311a0b",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "points": [
+        {
+          "x": 40.0,
+          "y": 100.0
+        },
+        {
+          "x": 80.0,
+          "y": 100.0
+        }
+      ],
+      "net": "3V3"
+    },
+    {
+      "id": "9b17644b0185b96e",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "points": [
+        {
+          "x": 120.0,
+          "y": 100.0
+        },
+        {
+          "x": 280.0,
+          "y": 100.0
+        }
+      ],
+      "net": "A"
+    },
+    {
+      "id": "4910f554d0b9b8e7",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "points": [
+        {
+          "x": 320.0,
+          "y": 100.0
+        },
+        {
+          "x": 360.0,
+          "y": 100.0
+        }
+      ],
+      "net": "GND"
+    },
+    {
+      "id": "6e7c9d2b5eb38250",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "points": [
+        {
+          "x": 140.0,
+          "y": 200.0
+        },
+        {
+          "x": 180.0,
+          "y": 200.0
+        }
+      ],
+      "net": "3V3"
+    },
+    {
+      "id": "c96339ea841d1bf8",
+      "sheet_uuid": "8506e32d0c510fcb",
+      "points": [
+        {
+          "x": 220.0,
+          "y": 200.0
+        },
+        {
+          "x": 260.0,
+          "y": 200.0
+        }
+      ],
+      "net": "GND"
+    }
+  ],
+  "nets": [
+    {
+      "name": "A",
+      "pins": [
+        {
+          "ref": "R1",
+          "pin": "2",
+          "part": "Res_0603",
+          "io": "Input"
+        },
+        {
+          "ref": "R2",
+          "pin": "1",
+          "part": "Res_0603",
+          "io": "Input"
+        }
+      ]
+    },
+    {
+      "name": "3V3",
+      "pins": [
+        {
+          "ref": "R1",
+          "pin": "1",
+          "part": "Res_0603",
+          "io": "Input"
+        },
+        {
+          "ref": "R3",
+          "pin": "1",
+          "part": "Res_0603",
+          "io": "Input"
+        }
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        {
+          "ref": "R2",
+          "pin": "2",
+          "part": "Res_0603",
+          "io": "Input"
+        },
+        {
+          "ref": "R3",
+          "pin": "2",
+          "part": "Res_0603",
+          "io": "Input"
+        }
+      ]
+    }
+  ],
+  "netlist_only_refs": [],
+  "pcb": {
+    "source": "pcb\\PCB1.epcb2",
+    "copper_layers": 2,
+    "strategy": {
+      "1": "TOP",
+      "2": "BOTTOM"
+    },
+    "tracks": 4,
+    "nets_with_tracks": [
+      "3V3",
+      "A",
+      "GND"
+    ],
+    "min_width_mil": 4.0,
+    "items": [
+      {
+        "id": "db0746cb4fb7e15d",
+        "net": "3V3",
+        "layer_id": 1,
+        "width_mil": 4.0,
+        "start": [
+          2000.0,
+          3000.0
+        ],
+        "end": [
+          3200.0,
+          3000.0
+        ]
+      },
+      {
+        "id": "0a596084e30fb9ac",
+        "net": "GND",
+        "layer_id": 1,
+        "width_mil": 8.0,
+        "start": [
+          2600.0,
+          3000.0
+        ],
+        "end": [
+          3800.0,
+          3000.0
+        ]
+      },
+      {
+        "id": "3f7997855bc3e14b",
+        "net": "A",
+        "layer_id": 1,
+        "width_mil": 20.0,
+        "start": [
+          3200.0,
+          3000.0
+        ],
+        "end": [
+          4400.0,
+          3000.0
+        ]
+      },
+      {
+        "id": "6328632095b34431",
+        "net": "GND",
+        "layer_id": 2,
+        "width_mil": 12.0,
+        "start": [
+          2000.0,
+          4200.0
+        ],
+        "end": [
+          3600.0,
+          4200.0
+        ]
+      }
+    ]
+  },
+  "source": {
+    "root": "tests\\fixtures\\w7_pcb_changed",
+    "index": "boardgate_w3_eprj3_eprj3.eprj3",
+    "index_sha256": "eedb8639bb2998a51cb19702330bfde9baeee13ab71d2720a5c876578c3a2745",
+    "format": "folder",
+    "netlist": {
+      "header": "PROTEL NETLIST 2.0",
+      "nets": 3
+    }
+  },
+  "warnings": [],
+  "schema": "boardgate-ir/0.3"
+}

@@ -21,7 +21,7 @@ ticket、坐标都可能变，`git diff` 出来是几万行噪声。IR 的作用
 
 ```jsonc
 {
-  "schema": "boardgate-ir/0.2",
+  "schema": "boardgate-ir/0.3",
   "project":  { "name", "file", "format", "boards": [], "pcbs": [] },
   "source":   { "root", "index", "index_sha256", "format", "netlist"?: {"header","nets"} },
   "sheets":   [{ "uuid", "title", "schematic_uuid", "schematic_name", "board_uuid",
@@ -33,6 +33,8 @@ ticket、坐标都可能变，`git diff` 出来是几万行噪声。IR 的作用
   "wires":     [{ "id", "sheet_uuid", "points": [{"x","y"}], "net" }],
   "nets":      [{ "name", "pins": [{ "ref", "pin", "part", "io" }] }],
   "netlist_only_refs": [],
+  "pcb":      { "source", "copper_layers", "strategy", "tracks", "nets_with_tracks",
+                "min_width_mil", "items": [] },
   "warnings":  []
 }
 ```
@@ -69,8 +71,41 @@ v0.2 相对 v0.1 的增量（都来自 W3 实测）：
 `netlist_only_refs` 并写入 `warnings`；反向缺失也写一条 warning。这两条是「网表与工程不是同一版」
 的第一道探针。
 
-## 已知未覆盖（W2 边界）
+## PCB 视图（v0.3）
+
+`.epcb2` 和 `.esch2` 同构：同样的「一行一条记录」流，`||` 前面是索引（`{"type","ticket","id"}`），
+后面是载荷。差别是它的 id 是**复合数组**而非随机串，例如 `id = ["LAYER", 1]`、`id = ["NET", 3]`。
+
+```jsonc
+"pcb": {
+  "source": "pcb\\PCB1.epcb2",
+  "copper_layers": 2,
+  "strategy": {},
+  "tracks": 3,
+  "nets_with_tracks": ["3V3", "A", "GND"],
+  "min_width_mil": 6.0,
+  "items": [{ "id", "net", "layer_id", "layer_type", "start": [x,y], "end": [x,y],
+              "width_mil", "locked" }]
+}
+```
+
+四条实测结论（W7）：
+
+1. **走线的网络名就在 `LINE` 载荷里**（字段 `netName`），不需要像原理图那样回指 `NET` 记录。
+   这是 PCB 侧比原理图侧好解析的地方。
+2. **`width` 单位是 mil**，不是 mm、也不是内部 nm。夹具里 6 / 10 / 20 就是 6mil / 10mil / 20mil。
+3. **铜层判定不能只看类型名**。实测 `LAYER` 记录把 1–361 全部列出来，`15–46` 是一整段
+   `SIGNAL` 层（`SIGNAL1`…`SIGNAL32`），只有 `use = true` 的那几层才是真开着的铜。
+   判定规则：`layerType ∈ {TOP, BOTTOM, INNER*, SIGNAL*}` **且** `use = true`。
+   初版只认 `TOP/BOTTOM/INNER` 会把 `SIGNAL` 漏掉，已改。
+4. **走线的身份用几何**：`geometry_key = (net, layer, start, end)`。客户端的 `modify`
+   改线宽时图元 id 不变，但「删掉重画一条」时 id 会变而几何不变；用几何做键才能把这两种情况
+   分别识别成「改线宽」与「新增/删除」。
+
+## 已知未覆盖（W7 边界）
 
 1. 多部件器件（一个符号多个 PART）：`part_id` 已保留，但「同一位号的各部件归并」尚未实现。
-2. PCB 侧：只统计 `profile.pcbs`，`.epcb2` 的图层 / 走线 / 焊盘尚未进 IR（差分主要盯原理图与 BOM）。
+2. PCB 侧只解析走线与铜层。焊盘 / 过孔 / 泪滴 / 铺铜 / 阻抗规则都还没进 IR——
+   它们需要先在客户端造出对应图元摸清载荷字段。
 3. `.eprj2`：文本路径不支持（二进制单库），只能走引擎路径。
+

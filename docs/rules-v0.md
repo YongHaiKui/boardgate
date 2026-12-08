@@ -22,6 +22,8 @@ PR 门禁要回答的是「**这次合并**引入了什么」，不是「这块�
 | R007 | 引脚不得悬空 | `pin_disconnected` | warn | 确认是刻意 NC 还是漏连 |
 | R008 | 位号不得重复 | 新版电气器件位号重复 | **block** | 重名位号会让 BOM 与贴片位号表直接冲突 |
 | R009 | BOM 必须跟着工程一起改 | 传入 `--bom-old/--bom-new` 时比较两版 BOM | 少料/规格变=warn，新增=info | BOM 是采购与贴片的唯一依据；规格漂移不报会直接贴错料 |
+| R010 | 走线不得改细到工艺下限以下 | `pcb_track_width_changed` 且新宽 < 旧宽 | 低于 6mil=**block**，其余=warn | 线宽变细抬升电流密度与阻抗；嘉立创常规工艺下限 6mil（2 层 / 1oz），做不出来就是白打 |
+| R011 | 铜层数变化要重报打样 | `pcb_copper_layers_changed` | warn | 层数变了叠层参数与打样报价整体失效，必须先对账再合并 |
 
 电源网络识别：名字命中 `VCC/VDD/VBAT/VBUS/3V3/5V/12V/1V8/2V5` 或形如 `+12V`；
 地网络是 `GND/AGND/DGND/VSS`。器件粗分类（cap/res/other）依据符号名与值文本，
@@ -63,6 +65,8 @@ def rule_xxx(ctx: RuleContext) -> list[Finding]:
 | A003 | 电气器件必须有值 | `value` 为空 | warn |
 | A004 | 导线必须归属网络 | 导线的 `net` 为空 | warn |
 | A005 | 网表必须与原理图同版 | `netlist_only_refs` 非空 | block |
+| A006 | 走线宽度不得低于工艺下限 | 任一条走线 `width < 6mil` | warn |
+| A007 | 原理图网络在 PCB 上必须有走线 | PCB 已有 ≥1 条走线，而某原理图网络 0 条 | warn |
 
 默认只报告（`verdict` 给 warn/block，退出码仍 0）；要拦用 `--fail-on warn|block`。
 `audit` 遇到没有网表时直接跳过网络类规则，不假装通过——这条与 `gate` 一致。

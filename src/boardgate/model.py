@@ -16,7 +16,7 @@ import json
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
-IR_SCHEMA = "boardgate-ir/0.2"
+IR_SCHEMA = "boardgate-ir/0.3"
 
 # 位号 / 值 / 器件名的属性键候选（不同来源工程的键名不完全一致，按顺序取第一个非空）
 # 实测：客户端 Source API 写入的器件用 Designator / Value，手工画的旧工程用 Reference
@@ -125,12 +125,16 @@ class Snapshot:
     nets: list[dict[str, Any]] = field(default_factory=list)
     # 引擎路径才有：网表里出现的器件在文本侧找不到对应器件时记在这里
     netlist_only_refs: list[str] = field(default_factory=list)
+    # PCB 侧（IR v0.3）：铜层与走线，形状见 parse/pcb.py
+    pcb: Any = None
     source: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     schema: str = IR_SCHEMA
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self) | {"schema": self.schema}
+        data = asdict(self)
+        data["pcb"] = self.pcb.to_dict() if hasattr(self.pcb, "to_dict") else None
+        return data | {"schema": self.schema}
 
     def to_json(self, indent: int = 2) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent, sort_keys=False)
@@ -167,3 +171,4 @@ class Snapshot:
         extra = sorted(ir_refs - nl_refs)
         if extra:
             self.warnings.append(f"原理图文本侧有、网表里没有的器件：{', '.join(extra)}")
+
