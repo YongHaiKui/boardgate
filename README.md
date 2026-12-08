@@ -37,18 +37,40 @@ BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件
 
 **AI 只做叙述，不做判定。** 判定交给确定性规则与 DRC 工具，保证结论可复现、不漏判、不臆造；模型负责把变更翻成可读 changelog、解释拦截原因、检索历史相似变更。
 
+## 快速开始
+
+解析层已可独立运行，纯离线、无第三方依赖：
+
+```bash
+python -m pip install -e .          # 或者直接 PYTHONPATH=src python -m boardgate parse ...
+boardgate parse path/to/Project.eprj3 -o ir.json
+python -m unittest discover -s tests -v
+```
+
+输出示例（对 `tests/fixtures/w2_component`）：
+
+```json
+{"out": "ir.json", "sheets": 2, "components": 2, "netlabels": 0, "wires": 0, "warnings": 0}
+```
+
+IR 字段定义与稳定键规则见 `docs/ir-v0.md`。
+
 ## 状态
 
-**W1 地基验证通过，W2 环境与格式边界已收敛。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`。
+**W1 地基验证通过；W2 解析层落地。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`。
 
 已知约束：
 
 - CLI 需要嘉立创EDA专业版 **v4.1.70+**（Source API 4.1.83+、落盘等待 4.1.106+、画布一致性 4.1.118+）。
 - 读取侧对 `.eprj2` / `.eprj3` 双格式通用；`.eprj2 → .eprj3` 无可编程转换路径，转换属 GUI 一次性动作，不在 CI 承诺范围内。
+- 文本解析路径拿不到真实连通性，`nets` 恒为空；涉及网络的规则在离线模式下降级为 `skipped`，不默认通过。
 
 ## 测试样例
 
 `samples/legacy/EIS Board.eprj2` —— 真实电化学工作站板卡工程（作者授权公开），用于验证双格式读取与导出基线，详见 `samples/README.md`。
+
+`tests/fixtures/w1_sample`、`tests/fixtures/w2_component` —— W1 真实工程目录与在其上注入位号的最小夹具（夹具已过官方 `format validate`，可用 `tools/make_component_fixture.py` 复现）。
+
 
 ## 许可
 
