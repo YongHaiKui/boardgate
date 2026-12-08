@@ -9,3 +9,5 @@
 *.jpg binary
 *.xlsx binary
 *.zip binary
+
+tests/fixtures/*.csv -text
