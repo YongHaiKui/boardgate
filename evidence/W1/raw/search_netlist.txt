@@ -1,0 +1,12 @@
+
+Matches:
+  doc.api                  Query the eda namespace (static editor API) progressively (surface / class / method), or find them by keyword with --search
+  doc.external             Query the external namespace (extension-injected API; requires a session) progressively (group / interface)
+  mode.switch              Switch the run mode between offline and half-offline (takes effect immediately: no restart, no window reload, and in-flight invocations keep running; the new mode is persisted to config.json and kept after restart). The switch is global: every open window changes at once (per-window switching is not supported). Online mode cannot be switched (neither as target nor while it is the current mode)
+  doc.format               Query the format namespace (design format reference) progressively (surface / type), or find types by keyword with --search
+  session.abort            Force-kill a session (last resort; unsaved edits in its window are lost): closes the window even when visible and removes the session from the list; works on windows the user opened too (the only way to drop a stuck one); prefer `session close`
+  session.close            Close any session. For CLI-opened visible windows it ends the session but leaves the window open and usable (pass --destroy to close the window too); windows the user opened are destroyed (the session ends; use `session abort` to also drop it from the list)
+  session.list             List sessions (each with origin cli/user, the project path and the window title)
+  mode.query               Report the current run mode (offline / half_offline / online)
+  functions                List extensions known to the session (editor command space extension index)
+  format.validate          Validate a complete eprj3 source text file (any extension, e.g. .esch2/.epcb2/.epan2) after generating or editing it: structure, JSON, document headers, required fields, cross-atom references and grouping; run this before opening/saving so write-time defects surface with line/field/hint

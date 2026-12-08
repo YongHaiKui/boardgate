@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"sessionId":"721cdbc0-7627-40f9-b6a8-0e6416c57e99","status":"closed","headless":true},"logs":[],"durationMs":4}

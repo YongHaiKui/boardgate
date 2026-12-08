@@ -1,0 +1,18 @@
+# .gitignore
+
+# 客户端导出的临时/缓存
+probe-out/
+tmp/
+*.log
+*.tmp
+
+# Python / Node 常见产物
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+build/
+
+# 本地大文件：工程快照不直接入库，用 Git LFS 或按案例单独存放
+*.eprj3.zip

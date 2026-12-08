@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"steps":["createSchematic:undefined"],"current":null,"schematic":{"pages":[]},"netlistA":{"ok":false,"err":"undefined file"},"netlistB":{"ok":false,"err":"undefined file"},"bom":"undefined"},"logs":[],"durationMs":3}

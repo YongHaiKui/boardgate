@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"steps":["createSchematic:e944938028eb1d4d"],"current":"boardgate_w1_1796733326132","schematic":{"name":"Schematic2","pages":["P1"]},"netlistA":{"ok":false,"err":"undefined file"},"netlistB":{"ok":false,"err":"undefined file"},"bom":"undefined"},"logs":[],"durationMs":1683}

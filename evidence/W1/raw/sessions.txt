@@ -1,0 +1,2 @@
+
+{"ok":true,"value":[{"sessionId":"02aa0d66-c5d6-4c0c-b308-ae06d1676e12","renderId":2,"status":"alive","headless":false,"origin":"user","path":null,"title":"嘉立创EDA(专业版) - V4.1.126"}],"logs":[],"durationMs":1}
