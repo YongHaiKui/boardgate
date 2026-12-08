@@ -1,0 +1,2 @@
+
+{"ok":false,"error":{"code":"FORMAT_VALIDATE_FAILED","message":"[1208/212823.727:ERROR:third_party\\crashpad\\crashpad\\util\\win\\registration_protocol_win.cc:136] TransactNamedPipe: 有更多数据可用。 (0xEA)"}}

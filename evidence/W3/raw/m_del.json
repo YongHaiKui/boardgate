@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"title":"删除工程","params":[{"name":"projectUuid","type":"string","description":"工程 UUID","required":true}],"returns":{"type":"boolean","description":"操作是否成功"},"isAsync":false},"logs":[],"durationMs":185}

@@ -44,6 +44,7 @@ BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件
 ```bash
 python -m pip install -e .          # 或者直接 PYTHONPATH=src python -m boardgate parse ...
 boardgate parse path/to/Project.eprj3 -o ir.json
+boardgate netlist netlist.txt        # 单独看引擎导出的网表结构
 python -m unittest discover -s tests -v
 ```
 
@@ -53,23 +54,36 @@ python -m unittest discover -s tests -v
 {"out": "ir.json", "sheets": 2, "components": 2, "netlabels": 0, "wires": 0, "warnings": 0}
 ```
 
+要让 IR 带上连通性，把引擎导出的网表一起喂进去（`nets` 才会非空，网络类规则才不会降级）：
+
+```bash
+boardgate parse tests/fixtures/w3_sample \
+  --netlist tests/fixtures/w3_sample/netlist-truth.Protel2.txt -o ir.json
+# {"out": "ir.json", "sheets": 1, "components": 4, "electrical_components": 3,
+#  "netlabels": 0, "wires": 5, "nets": 3, "warnings": 0}
+```
+
 IR 字段定义与稳定键规则见 `docs/ir-v0.md`。
 
 ## 状态
 
-**W1 地基验证通过；W2 解析层落地。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`。
+**W1 地基验证通过；W2 解析层落地；W3 夹具与连通性真值打通。** 进度与阻塞项见 `evidence/W1/`、`evidence/W2/`、`evidence/W3/`。
 
 已知约束：
 
 - CLI 需要嘉立创EDA专业版 **v4.1.70+**（Source API 4.1.83+、落盘等待 4.1.106+、画布一致性 4.1.118+）。
 - 读取侧对 `.eprj2` / `.eprj3` 双格式通用；`.eprj2 → .eprj3` 无可编程转换路径，转换属 GUI 一次性动作，不在 CI 承诺范围内。
-- 文本解析路径拿不到真实连通性，`nets` 恒为空；涉及网络的规则在离线模式下降级为 `skipped`，不默认通过。
+- 文本解析路径拿不到真实连通性，`nets` 恒为空；涉及网络的规则在离线模式下降级为 `skipped`，不默认通过。要拿到连通性必须并引擎导出的网表（`--netlist`）。
+- 客户端生成的 `.esch2` 里导线几何与网络名是分开存的：几何在 `LINE` 记录（`lineGroup` 指回 `WIRE` id），网络名在 `WIRE` 的 `NET` 属性上。解析器已按这个形状处理。
 
 ## 测试样例
 
 `samples/legacy/EIS Board.eprj2` —— 真实电化学工作站板卡工程（作者授权公开），用于验证双格式读取与导出基线，详见 `samples/README.md`。
 
 `tests/fixtures/w1_sample`、`tests/fixtures/w2_component` —— W1 真实工程目录与在其上注入位号的最小夹具（夹具已过官方 `format validate`，可用 `tools/make_component_fixture.py` 复现）。
+
+`tests/fixtures/w3_sample` —— 用 Source API 造的真实 `.eprj3` 工程：R1/R2/C1 三个系统库器件（10k / 10k / 100nF）+ 5 段导线 + 3 个网络（`3V3` / `A` / `GND`），并附引擎导出的 `netlist-truth.Protel2.txt` 作为连通性真值。三条网络分别是 `A = {R1-2, R2-1, C1-1}`、`3V3 = {R1-1}`、`GND = {R2-2, C1-2}`，文本路径解析结果必须与网表逐条对上。
+
 
 
 ## 许可

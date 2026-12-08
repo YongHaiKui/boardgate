@@ -21,35 +21,53 @@ ticket、坐标都可能变，`git diff` 出来是几万行噪声。IR 的作用
 
 ```jsonc
 {
-  "schema": "boardgate-ir/0.1",
+  "schema": "boardgate-ir/0.2",
   "project":  { "name", "file", "format", "boards": [], "pcbs": [] },
-  "source":   { "root", "index", "index_sha256", "format" },
+  "source":   { "root", "index", "index_sha256", "format", "netlist"?: {"header","nets"} },
   "sheets":   [{ "uuid", "title", "schematic_uuid", "schematic_name", "board_uuid",
                  "file", "doc_types", "component_count", "netlabel_count", "wire_count" }],
   "components": [{ "id", "sheet_uuid", "ref", "value", "device_name", "device_uuid",
                   "footprint_name", "part_id", "multi_part_group", "mirrored",
-                  "rotation", "x", "y", "attrs": {} }],
+                  "rotation", "x", "y", "symbol_name", "drawing", "attrs": {} }],
   "netlabels": [{ "id", "sheet_uuid", "text", "x", "y" }],
-  "wires":     [{ "id", "sheet_uuid", "points": [{"x","y"}] }],
-  "nets":      [],          // 仅引擎路径有内容，见下
+  "wires":     [{ "id", "sheet_uuid", "points": [{"x","y"}], "net" }],
+  "nets":      [{ "name", "pins": [{ "ref", "pin", "part", "io" }] }],
+  "netlist_only_refs": [],
   "warnings":  []
 }
 ```
 
-`ref` / `value` 是按候选键顺序取的第一个非空值（`Reference` → `Designator` → `@Reference` →
+`ref` / `value` 是按候选键顺序取的第一个非空值（`Designator` → `Reference` → `@Reference` →
 `Part Number`；`Value` → `@Value` → `Name`）。不同来源工程键名不一致，顺序在
 `src/boardgate/model.py` 的 `REF_KEYS` / `VALUE_KEYS` 一处维护。
 
-## 两条产出路径，字段必须一致
+v0.2 相对 v0.1 的增量（都来自 W3 实测）：
+
+- `components[].drawing`：客户端每张图页会自动带一个 `Drawing-Symbol_A4` 图框器件。它不是电路器件，
+  差分与规则必须用 `electrical_components()` 过滤，否则「位号缺失」类规则会把图框误报成违规。
+- `components[].symbol_name`：客户端生成的工程里 `DeviceName` / `FootprintName` 常为 `null`，
+  真正的库引用在 `Device` / `Symbol` / `Footprint` 三个 uuid 属性上；可读的符号名从 `partId`（形如
+  `电阻.1`）前缀得到。
+- `wires[].net`：导线自己的网络名。实测它不在 `WIRE` 载荷里，而是一条 `key="NET"` 的 `ATTR`
+  （`parentId` = 导线 id），客户端 `addNetLabel` 落盘就是这个形态，不存在独立的 `NETLABEL` 记录。
+- `wires[].points`：客户端生成的 `WIRE` 记录**不含几何**，几何在同文件的 `LINE` 记录里，
+  靠 `lineGroup` 指回 `WIRE` id；一条导线可能是多段 `LINE`，解析器按端点相接串成折线。
+- `nets` / `netlist_only_refs` / `source.netlist`：由 `--netlist` 合并进来的引擎真值。
+
+## 三条产出路径的定位
 
 | 路径 | 是否需客户端 | 能提供什么 | 缺什么 |
 |---|---|---|---|
-| 文本解析 `boardgate parse <工程目录>` | 否，纯离线 | 器件、位号、值、封装、图页、网络标签、导线几何 | **真实连通性**（net → pin 列表） |
-| 引擎导出（W3 接入） | 是 | 网表（Protel2 / JLCEDA_PRO）给出的 net→pin 映射、BOM、DRC | 需要桌面客户端，GitHub runner 跑不了 |
+| 文本解析 `boardgate parse <工程目录>` | 否，纯离线 | 器件、位号、值、封装、图页、网络标签、导线几何与线名 | **真实连通性**（net → pin 列表） |
+| 文本 + 网表 `boardgate parse <目录> --netlist <文件>` | 否（网表由引擎侧产出后入库） | 上面全部 + `nets` 真值 | 需要有人先跑一次引擎导出 |
+| 全引擎路径 | 是 | 网表、BOM、DRC 一次拿全 | GitHub runner 跑不了，只适合本地/自助机 |
 
-所以 `nets` 在文本路径下**恒为空数组**，并在 `warnings` 里明确写一条「连通性未解析」的提示。
-门禁规则必须按「连通性未知」降级：涉及网络连接的规则（例如关键网络白名单）在纯离线模式下标记为
-`skipped`，而不是默认通过——宁可少判，不可误判。
+所以纯文本路径下 `nets` 恒为空数组，门禁规则必须按「连通性未知」降级：涉及网络连接的规则
+（例如关键网络白名单）标记为 `skipped`，而不是默认通过——宁可少判，不可误判。
+
+`merge_netlist()` 会在合并时做双向交叉校验：网表里有、原理图文本侧找不到的位号进
+`netlist_only_refs` 并写入 `warnings`；反向缺失也写一条 warning。这两条是「网表与工程不是同一版」
+的第一道探针。
 
 ## 已知未覆盖（W2 边界）
 

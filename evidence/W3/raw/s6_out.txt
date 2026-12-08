@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"del":true,"after":[{"uuid":null,"name":"Schematic1","pages":["P1"]}]},"logs":[],"durationMs":392}

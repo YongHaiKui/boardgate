@@ -1,0 +1,148 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+R1
+FOOTPRINT
+R0603
+PARTTYPE
+Res_0603
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+R1
+PCB Layer
+Default
+Device
+Res_0603
+Symbol
+电阻
+Unique ID
+gge1
+Supplier Footprint
+0603
+3D Model Title
+R0603
+Value
+10k
+Name
+10k
+Description
+
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R2
+FOOTPRINT
+R0603
+PARTTYPE
+Res_0603
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+R2
+PCB Layer
+Default
+Device
+Res_0603
+Symbol
+电阻
+Unique ID
+gge2
+Supplier Footprint
+0603
+3D Model Title
+R0603
+Value
+10k
+Name
+10k
+Description
+
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C1
+FOOTPRINT
+C0402
+PARTTYPE
+CAP_0402
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+C1
+Device
+CAP_0402
+PCB Layer
+Default
+Symbol
+CapAcitance
+Unique ID
+gge3
+Supplier Footprint
+0402
+3D Model Title
+C0402_L1.0-W0.5-H0.5
+Value
+100nF
+Name
+100nF
+Description
+
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+(
+A 
+R1-2 Res_0603-2 Input   
+R2-1 Res_0603-1 Input   
+C1-1 CAP_0402-1 Input   
+)
+(
+3V3 
+R1-1 Res_0603-1 Input   
+)
+(
+GND 
+R2-2 Res_0603-2 Input   
+C1-2 CAP_0402-2 Input   
+)
