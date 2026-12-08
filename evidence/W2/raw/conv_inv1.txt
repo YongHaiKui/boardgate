@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"steps":[],"current":{"friendlyName":"EIS Board","uuid":"71d760965b3aa8c10c943429c2d0ccb8cd085966fd1dcce2a04c5470b5c941ce"},"allProjects":0,"projects":[],"schematics":[{"name":"EIS Board","uuid":"2f38fb5a144a4a2d","pages":["EIS Board"]}]},"logs":[],"durationMs":19}

@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"steps":["dirOk","readOk"],"dirExists":false,"file":{"name":"C:\\Users\\20679\\DoubaoWork\\chats\\2026-12-08\\new-chat-4\\conv-test\\EIS Board.eprj2","size":2703360},"after":[]},"logs":[],"durationMs":19}

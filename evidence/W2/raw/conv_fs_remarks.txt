@@ -1,0 +1,2 @@
+
+{"ok":true,"value":{"title":"从文件系统读取文件","remarks":"注意 1：本接口仅客户端有效，在浏览器环境内调用将始终 `throw Error`\n\n注意 2：本接口需要使用者启用扩展的外部交互权限，如若未启用将始终 `throw Error`\n\n注意 3：CLI 无头运行内置 `eda` 扩展时，需在命令后追加 `--ext-uuid eda` 才能通过外部交互权限校验","visibility":"beta","params":[{"name":"uri","type":"string","description":"文件资源定位符，需要包含完整的文件名称的绝对路径","required":true}],"returns":{"type":"File | undefined","description":"File 格式文件，读取失败时返回 `undefined`"},"isAsync":true},"logs":[],"durationMs":173}
