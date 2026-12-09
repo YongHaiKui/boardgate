@@ -33,7 +33,7 @@ BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件
 
 [`demo/boardgate-demo.mp4`](demo/boardgate-demo.mp4) —— 四段：`boardgate demo` 跑真实两版夹具、PCB 侧门禁拦住过孔环宽与覆铜删除、GitHub PR 里 `github-actions[bot]` 自动回帖判定、规则与单测的可复现性。视频里所有输出都取自仓库里已提交的 `evidence/` 产物，脚本在 `tools/make_demo_video.py`（Pillow 渲染 + ffmpeg 编码，可重出）。
 
-真 PR 的实况：https://github.com/YongHaiKui/boardgate/pull/2 —— 判 **block**，bot 评论内容与 README 示例一致，`gate` 检查为红。仓库变量 `BOARDGATE_PROJECT` / `BOARDGATE_NETLIST_OLD` / `BOARDGATE_NETLIST_NEW` 指向 `projects/sample_board`，换成你自己的工程目录即可复刻。
+真 PR 的实况：https://github.com/YongHaiKui/boardgate/pull/3 —— 判 **block**，bot 评论内容与 README 示例一致，`gate` 检查为红。仓库变量 `BOARDGATE_PROJECT` / `BOARDGATE_NETLIST_OLD` / `BOARDGATE_NETLIST_NEW` 指向 `projects/sample_board`，换成你自己的工程目录即可复刻。
 
 ## 三层结构
 
@@ -254,5 +254,6 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 ## 许可
 
 MIT
+
 
 
