@@ -184,11 +184,31 @@ boardgate audit tests/fixtures/w7_pcb_changed --netlist tests/fixtures/w7_pcb_ch
 - `A006` **走线低于工艺下限**：1 条走线宽度小于 6 mil（3V3 L1 4mil），嘉立创常规工艺做不出来或需加价。
 ```
 
+焊盘 / 过孔 / 覆铜（`.epcb2` 的 `PAD` / `VIA` / `POUR` 记录）：
+
+```bash
+boardgate gate tests/fixtures/w8_pcb tests/fixtures/w8_pcb_changed \
+  --netlist-old tests/fixtures/w8_pcb/netlist-truth.Protel2.txt \
+  --netlist-new tests/fixtures/w8_pcb_changed/netlist-truth.Protel2.txt
+```
+
+```
+## 🔴 设计门禁 · BoardGate：1 阻断 / 1 警告 / 0 提示
+
+**阻断**
+- `R012` **过孔环宽不足**：过孔 GND 孔径 20→20 / 外径 40→28 mil（环宽 10 → 4 mil）；环宽低于 5 mil 时打样做不出可靠焊环，改小过孔要重新算载流与工艺余量。
+
+**警告**
+- `R013` **覆铜被删除**：删除覆铜 GND_TOP L1（原网络 GND）；地平面少一块会改变回流路径与屏蔽效果，确认是重构还是误删。
+```
+
+同一对夹具的整板体检会报 `A008`（环宽 4mil）与 `A001`（3V3 / GND 无去耦电容）。
+
 IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 ## 状态
 
-**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁；W6 整板体检（A001–A005）+ BOM 层（真实导出格式解析 + R009 + 两版夹具）；W7 PCB 侧（`.epcb2` 走线与铜层解析 + 4 类 PCB 差分事件 + R010/R011 + A006/A007）均已落地，76 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W7/`。
+**W1 地基验证；W2 解析层；W3 夹具与连通性真值；W4 差分引擎；W5 规则门禁；W6 整板体检（A001–A005）+ BOM 层（真实导出格式解析 + R009 + 两版夹具）；W7 PCB 侧（`.epcb2` 走线与铜层解析 + 4 类 PCB 差分事件 + R010/R011 + A006/A007）；W8 PCB 图元（焊盘 / 过孔 / 覆铜进 IR + 8 类新差分事件 + R012/R013 + A008/A009/A010）均已落地，93 条单测通过。** 进度与阻塞项见 `evidence/W1/`…`evidence/W8/`。
 
 已知约束：
 
@@ -197,7 +217,8 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 - 文本解析路径拿不到真实连通性，`nets` 恒为空；涉及网络的规则在离线模式下降级为 `skipped`，不默认通过。要拿到连通性必须并引擎导出的网表（`--netlist`）。
 - 客户端生成的 `.esch2` 里导线几何与网络名是分开存的：几何在 `LINE` 记录（`lineGroup` 指回 `WIRE` id），网络名在 `WIRE` 的 `NET` 属性上。解析器已按这个形状处理。
 - `.epcb2` 的 `LINE` 记录里 `width` 单位是 **mil**，`netName` 直接写在载荷里；铜层必须按「`layerType ∈ {TOP, BOTTOM, INNER*, SIGNAL*}` 且 `use=true`」判定（实测 `LAYER` 表把 1–361 全列出来，只有 `use` 为真的那几层才是真铜）。
-- PCB 侧目前只覆盖走线与铜层数；焊盘、过孔、铺铜、阻抗规则尚未进 IR。
+- PCB 侧覆盖走线、铜层、独立焊盘、过孔、覆铜边框；器件自带焊盘（在 BLOB 里）、禁止区域、泪滴、阻抗规则尚未进 IR。
+- `PAD` 的 `hole` 落盘是对象（`{"holeType","width",...}`）而 API 入参是数组 `["ROUND",35]`，解析器两种都吃；`POUR.width` 与 `order` 是画布生效值（请求 `lineWidth=10` 落盘 `0.2`、请求优先级 5 落盘 1），不做判据。
 
 ## 测试样例
 
@@ -215,8 +236,11 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 
 `tests/fixtures/w7_pcb` / `w7_pcb_changed` —— 在 `w3_changed` 上把 PCB 真正画起来的夹具：v1 用 `pcb_PrimitiveLine.create` 画三条走线（`3V3` 6mil / `GND` 10mil / `A` 20mil，均在顶层 L1，铜层 2 层）；v2 用 `modify` 改细（`3V3` → 4mil、`GND` → 8mil）并用 `create` 在底层新增一条 `GND` 12mil。两版都由客户端落盘，不是手写文本，用于 `R010`/`R011` 与 `A006`/`A007` 的回归。
 
+`tests/fixtures/w8_pcb` / `w8_pcb_changed` —— 在 `w7_pcb` 上继续加图元：v1 加了顶层贴片焊盘 `1`（60×60mil，`3V3`）、多层通孔焊盘 `2`（80×80mil、孔 35mil 金属化，`GND`）、一个 `GND` 过孔（孔径 20 / 外径 40，环宽 10mil）和一个顶层 `GND` 覆铜 `GND_TOP`（实心填充）；v2 用 `modify` 把焊盘 `1` 改挂 `GND`、把过孔外径改到 28mil（环宽 10 → **4mil**），`create` 一个 `3V3` 过孔，并 `delete` 掉覆铜。用于 `R012`/`R013` 与 `A008`/`A009`/`A010` 的回归。
+
 
 
 ## 许可
 
 MIT
+

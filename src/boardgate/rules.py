@@ -306,6 +306,55 @@ def rule_copper_layers(ctx: RuleContext) -> list[Finding]:
     ]
 
 
+MIN_VIA_RING_MIL = 5.0   # 过孔环宽下限（嘉立创常规工艺约 0.13mm）
+
+
+@rule("R012", "过孔环宽不得低于工艺下限")
+def rule_via_ring(ctx: RuleContext) -> list[Finding]:
+    out = []
+    for e in ctx.events("pcb_via_size_changed"):
+        ring = (e.after or {}).get("ring_mil")
+        if isinstance(ring, (int, float)) and ring < MIN_VIA_RING_MIL:
+            out.append(
+                Finding("R012", BLOCK, "过孔环宽不足",
+                        f"{e.summary}；环宽低于 {MIN_VIA_RING_MIL:g} mil 时打样做不出可靠焊环，改小过孔要重新算载流与工艺余量。",
+                        ["pcb_via_size_changed"], [e.object_key])
+            )
+        else:
+            out.append(
+                Finding("R012", WARN, "过孔尺寸变更",
+                        f"{e.summary}；孔壁与环宽变化会影响载流与阻抗，需回确认。",
+                        ["pcb_via_size_changed"], [e.object_key])
+            )
+    for e in ctx.events("pcb_via_added"):
+        ring = (e.after or {}).get("ring_mil")
+        if isinstance(ring, (int, float)) and ring < MIN_VIA_RING_MIL:
+            out.append(
+                Finding("R012", BLOCK, "新增过孔环宽不足",
+                        f"{e.summary}；环宽低于 {MIN_VIA_RING_MIL:g} mil，打样做不出可靠焊环。",
+                        ["pcb_via_added"], [e.object_key])
+            )
+    return out
+
+
+@rule("R013", "铺铜变更要复核回流")
+def rule_pour(ctx: RuleContext) -> list[Finding]:
+    out = []
+    for e in ctx.events("pcb_pour_removed"):
+        out.append(
+            Finding("R013", WARN, "覆铜被删除",
+                    f"{e.summary}；地平面少一块会改变回流路径与屏蔽效果，确认是重构还是误删。",
+                    ["pcb_pour_removed"], [e.object_key])
+        )
+    for e in ctx.events("pcb_pour_net_changed", "pcb_pour_layer_changed"):
+        out.append(
+            Finding("R013", WARN, "覆铜归属变更",
+                    f"{e.summary}；覆铜换了网络或层，等于地平面整体挪位。",
+                    [e.kind], [e.object_key])
+        )
+    return out
+
+
 # ---------------------------------------------------------------- 汇总
 
 

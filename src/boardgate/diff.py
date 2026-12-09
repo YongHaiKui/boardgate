@@ -196,6 +196,117 @@ def _diff_pcb(old: Snapshot, new: Snapshot, result: DiffResult) -> None:
                             before=a.width_mil, after=b.width_mil)
             )
 
+    _diff_pads(old_pcb, new_pcb, result)
+    _diff_vias(old_pcb, new_pcb, result)
+    _diff_pours(old_pcb, new_pcb, result)
+
+
+def _index(items, key_fn):
+    """同键重复时（例如同一编号的焊盘出现在不同层被合并）按坐标追加后缀，保证键唯一。"""
+    out: dict[str, Any] = {}
+    for it in items:
+        k = key_fn(it)
+        if k in out:
+            k = f"{k}#{getattr(it, 'x', '')},{getattr(it, 'y', '')}"
+        out[k] = it
+    return out
+
+
+def _diff_pads(old_pcb, new_pcb, result: DiffResult) -> None:
+    old_map = _index(old_pcb.pads, lambda p: p.key)
+    new_map = _index(new_pcb.pads, lambda p: p.key)
+    for key in sorted(set(new_map) - set(old_map)):
+        p = new_map[key]
+        result.events.append(
+            ChangeEvent("pcb_pad_added", INFO, p.id,
+                        f"新增焊盘 {p.number} L{p.layer_id} 网络 {p.net or '(无)'}",
+                        after={"number": p.number, "layer": p.layer_id, "net": p.net})
+        )
+    for key in sorted(set(old_map) - set(new_map)):
+        p = old_map[key]
+        result.events.append(
+            ChangeEvent("pcb_pad_removed", WARN, p.id,
+                        f"删除焊盘 {p.number} L{p.layer_id}（原网络 {p.net or '(无)'}）",
+                        before={"number": p.number, "layer": p.layer_id, "net": p.net})
+        )
+    for key in sorted(set(old_map) & set(new_map)):
+        a, b = old_map[key], new_map[key]
+        if a.net != b.net:
+            result.events.append(
+                ChangeEvent("pcb_pad_net_changed", WARN, b.id,
+                            f"焊盘 {b.number} L{b.layer_id} 网络 {a.net or '(无)'} → {b.net or '(无)'}",
+                            before=a.net, after=b.net)
+            )
+
+
+def _diff_vias(old_pcb, new_pcb, result: DiffResult) -> None:
+    old_map = _index(old_pcb.vias, lambda v: str((v.net, v.x, v.y)))
+    new_map = _index(new_pcb.vias, lambda v: str((v.net, v.x, v.y)))
+    for key in sorted(set(new_map) - set(old_map)):
+        v = new_map[key]
+        result.events.append(
+            ChangeEvent("pcb_via_added", INFO, v.id,
+                        f"新增过孔 {v.net or '(无)'} 孔径 {v.hole_mil:g} / 外径 {v.diameter_mil:g} mil（环宽 {v.ring_mil:g} mil）",
+                        after={"net": v.net, "hole_mil": v.hole_mil, "diameter_mil": v.diameter_mil,
+                               "ring_mil": v.ring_mil})
+        )
+    for key in sorted(set(old_map) - set(new_map)):
+        v = old_map[key]
+        result.events.append(
+            ChangeEvent("pcb_via_removed", WARN, v.id,
+                        f"删除过孔 {v.net or '(无)'} 孔径 {v.hole_mil:g} / 外径 {v.diameter_mil:g} mil",
+                        before={"net": v.net, "hole_mil": v.hole_mil, "diameter_mil": v.diameter_mil})
+        )
+    for key in sorted(set(old_map) & set(new_map)):
+        a, b = old_map[key], new_map[key]
+        if (a.hole_mil, a.diameter_mil) != (b.hole_mil, b.diameter_mil):
+            result.events.append(
+                ChangeEvent("pcb_via_size_changed", WARN, b.id,
+                            f"过孔 {b.net or '(无)'} 孔径 {a.hole_mil:g}→{b.hole_mil:g} / 外径 "
+                            f"{a.diameter_mil:g}→{b.diameter_mil:g} mil（环宽 {a.ring_mil:g} → {b.ring_mil:g} mil）",
+                            before={"hole_mil": a.hole_mil, "diameter_mil": a.diameter_mil, "ring_mil": a.ring_mil},
+                            after={"hole_mil": b.hole_mil, "diameter_mil": b.diameter_mil, "ring_mil": b.ring_mil})
+            )
+
+
+def _diff_pours(old_pcb, new_pcb, result: DiffResult) -> None:
+    old_map = _index(old_pcb.pours, lambda p: p.key)
+    new_map = _index(new_pcb.pours, lambda p: p.key)
+    for key in sorted(set(new_map) - set(old_map)):
+        p = new_map[key]
+        result.events.append(
+            ChangeEvent("pcb_pour_added", INFO, p.id,
+                        f"新增覆铜 {p.name or '(无名)'} L{p.layer_id} 网络 {p.net or '(无)'}",
+                        after={"name": p.name, "layer": p.layer_id, "net": p.net})
+        )
+    for key in sorted(set(old_map) - set(new_map)):
+        p = old_map[key]
+        result.events.append(
+            ChangeEvent("pcb_pour_removed", WARN, p.id,
+                        f"删除覆铜 {p.name or '(无名)'} L{p.layer_id}（原网络 {p.net or '(无)'}）",
+                        before={"name": p.name, "layer": p.layer_id, "net": p.net})
+        )
+    for key in sorted(set(old_map) & set(new_map)):
+        a, b = old_map[key], new_map[key]
+        if a.net != b.net:
+            result.events.append(
+                ChangeEvent("pcb_pour_net_changed", WARN, b.id,
+                            f"覆铜 {b.name or '(无名)'} 网络 {a.net or '(无)'} → {b.net or '(无)'}",
+                            before=a.net, after=b.net)
+            )
+        if a.layer_id != b.layer_id:
+            result.events.append(
+                ChangeEvent("pcb_pour_layer_changed", WARN, b.id,
+                            f"覆铜 {b.name or '(无名)'} 层 L{a.layer_id} → L{b.layer_id}",
+                            before=a.layer_id, after=b.layer_id)
+            )
+        if a.fill_method != b.fill_method:
+            result.events.append(
+                ChangeEvent("pcb_pour_fill_changed", INFO, b.id,
+                            f"覆铜 {b.name or '(无名)'} 填充方式 {a.fill_method or '(空)'} → {b.fill_method or '(空)'}",
+                            before=a.fill_method, after=b.fill_method)
+            )
+
 
 def _diff_sheets(old: Snapshot, new: Snapshot, result: DiffResult) -> None:
     old_sheets = {s.uuid: s for s in old.sheets}

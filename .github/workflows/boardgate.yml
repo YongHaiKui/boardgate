@@ -31,6 +31,13 @@ jobs:
             --netlist-new tests/fixtures/w7_pcb_changed/netlist-truth.Protel2.txt || true
           boardgate audit tests/fixtures/w7_pcb_changed \
             --netlist tests/fixtures/w7_pcb_changed/netlist-truth.Protel2.txt || true
+      - name: 焊盘 / 过孔 / 覆铜门禁（客户端真实绘制）
+        run: |
+          boardgate gate tests/fixtures/w8_pcb tests/fixtures/w8_pcb_changed \
+            --netlist-old tests/fixtures/w8_pcb/netlist-truth.Protel2.txt \
+            --netlist-new tests/fixtures/w8_pcb_changed/netlist-truth.Protel2.txt || true
+          boardgate audit tests/fixtures/w8_pcb_changed \
+            --netlist tests/fixtures/w8_pcb_changed/netlist-truth.Protel2.txt || true
       - name: 演示门禁（真实两版夹具）
         run: |
           boardgate demo | tee gate-demo.md

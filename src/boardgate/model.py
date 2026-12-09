@@ -16,7 +16,7 @@ import json
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
-IR_SCHEMA = "boardgate-ir/0.3"
+IR_SCHEMA = "boardgate-ir/0.4"
 
 # 位号 / 值 / 器件名的属性键候选（不同来源工程的键名不完全一致，按顺序取第一个非空）
 # 实测：客户端 Source API 写入的器件用 Designator / Value，手工画的旧工程用 Reference
@@ -171,4 +171,5 @@ class Snapshot:
         extra = sorted(ir_refs - nl_refs)
         if extra:
             self.warnings.append(f"原理图文本侧有、网表里没有的器件：{', '.join(extra)}")
+
 

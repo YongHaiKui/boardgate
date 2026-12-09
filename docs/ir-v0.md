@@ -21,7 +21,7 @@ ticket、坐标都可能变，`git diff` 出来是几万行噪声。IR 的作用
 
 ```jsonc
 {
-  "schema": "boardgate-ir/0.3",
+  "schema": "boardgate-ir/0.4",
   "project":  { "name", "file", "format", "boards": [], "pcbs": [] },
   "source":   { "root", "index", "index_sha256", "format", "netlist"?: {"header","nets"} },
   "sheets":   [{ "uuid", "title", "schematic_uuid", "schematic_name", "board_uuid",
@@ -84,8 +84,19 @@ v0.2 相对 v0.1 的增量（都来自 W3 实测）：
   "tracks": 3,
   "nets_with_tracks": ["3V3", "A", "GND"],
   "min_width_mil": 6.0,
+  "pads": 2,
+  "vias": 1,
+  "pours": 1,
+  "min_via_ring_mil": 5.0,
   "items": [{ "id", "net", "layer_id", "layer_type", "start": [x,y], "end": [x,y],
-              "width_mil", "locked" }]
+              "width_mil", "locked" }],
+  "pad_items": [{ "id", "net", "layer_id", "number", "x", "y", "angle",
+                  "shape": { "type", "width_mil", "height_mil" },
+                  "hole": { "type", "diameter_mil" } | null, "plated", "pad_type" }],
+  "via_items": [{ "id", "net", "x", "y", "hole_mil", "diameter_mil", "ring_mil",
+                  "via_type", "rule_name" }],
+  "pour_items": [{ "id", "net", "layer_id", "name", "order", "fill_method",
+                   "keep_island", "path" }]
 }
 ```
 
@@ -102,10 +113,40 @@ v0.2 相对 v0.1 的增量（都来自 W3 实测）：
    改线宽时图元 id 不变，但「删掉重画一条」时 id 会变而几何不变；用几何做键才能把这两种情况
    分别识别成「改线宽」与「新增/删除」。
 
-## 已知未覆盖（W7 边界）
+## PCB 图元视图（v0.4）
+
+焊盘 / 过孔 / 覆铜比走线多一层「形状」：载荷字段是嵌套对象，不是扁平标量。
+
+```jsonc
+{"type":"PAD","id":"b4896e73050228c5"}||{"netName":"GND","layerId":12,"num":"2","centerX":5000,"centerY":3000,
+  "padAngle":0,"hole":{"holeType":"ROUND","width":35,"height":35,"cornerRadius":11.811},
+  "defaultPad":{"padType":"ELLIPSE","width":80,"height":80},"plated":true,"padType":"NORMAL", ...}
+
+{"type":"VIA","id":"3970e9a84f55622c"}||{"netName":"GND","centerX":4000,"centerY":3600,
+  "holeDiameter":20,"viaDiameter":40,"viaType":"NORMAL","ruleName":"", ...}
+
+{"type":"POUR","id":"c3772432a432179e"}||{"netName":"GND","layerId":1,"width":0.2,"name":"GND_TOP","order":1,
+  "path":[["R",3800,2800,1600,1200,0,0]],"pourType":{"pourType":"SOLID","fineness":8},"keepIsland":false, ...}
+```
+
+五条实测结论（W8）：
+
+1. **`PAD.hole` 落盘是对象**（`{"holeType","width","height","cornerRadius"}`），而 API
+   `create` 收的是数组 `['ROUND', 35]`。解析器两种都要吃，否则通孔焊盘的孔径永远是 0。
+2. **过孔环宽要自己算**：`ring_mil = (viaDiameter - holeDiameter) / 2`。关联网表后它是
+   「这块板能不能打」最直接的一个数，所以直接进 IR，不留给规则层各算一遍。
+3. **`POUR.width` 不能当线宽用**：请求 `lineWidth=10`（mil），落盘 `width` 是 `0.2`，
+   看起来是另一套单位（且画布会按生效值重写）。IR 只保留原始 `path` 与填充方式，不比这个宽度。
+4. **`POUR.order` 也不是请求值**：请求 `pourPriority=5`，落盘 `order=1`——画布按同层顺序重排，
+   API 文档也明说返回值取自画布实际生效值。所以「优先级变化」不作为门禁判据。
+5. **覆铜只解析边框（`POUR`），不解析填充结果（`POURED`）**。填充几何随重算变化，
+   比它等于每次保存都报一堆假变更。
+
+## 已知未覆盖（W8 边界）
 
 1. 多部件器件（一个符号多个 PART）：`part_id` 已保留，但「同一位号的各部件归并」尚未实现。
-2. PCB 侧只解析走线与铜层。焊盘 / 过孔 / 泪滴 / 铺铜 / 阻抗规则都还没进 IR——
-   它们需要先在客户端造出对应图元摸清载荷字段。
+2. PCB 侧覆盖走线、铜层、独立焊盘、过孔、覆铜边框。**器件自带焊盘**（在 `BLOB` 里）、
+   禁止区域（`REGION`）、丝印、泪滴、阻抗规则尚未进 IR。
 3. `.eprj2`：文本路径不支持（二进制单库），只能走引擎路径。
+
 

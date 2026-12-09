@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 from .diff import BLOCK, INFO, WARN
 from .model import Snapshot
-from .rules import (MIN_TRACK_MIL, Finding, GateReport, caps_on_net, component_kind,
+from .rules import (MIN_TRACK_MIL, MIN_VIA_RING_MIL, Finding, GateReport, caps_on_net, component_kind,
                     is_ground_net, is_power_net)
 
 AuditFn = Callable[[Snapshot], list[Finding]]
@@ -140,6 +140,55 @@ def a007_unrouted_net(snap: Snapshot) -> list[Finding]:
     ]
 
 
+@audit_rule("A008", "过孔环宽不得低于工艺下限")
+def a008_via_ring(snap: Snapshot) -> list[Finding]:
+    if snap.pcb is None or not snap.pcb.vias:
+        return []
+    thin = [v for v in snap.pcb.vias if v.ring_mil < MIN_VIA_RING_MIL]
+    if not thin:
+        return []
+    detail = "、".join(f"{v.net or '(无)'} 孔径{v.hole_mil:g}/外径{v.diameter_mil:g}（环宽 {v.ring_mil:g}mil）"
+                      for v in thin[:5])
+    return [
+        Finding("A008", WARN, "过孔环宽不足",
+                f"{len(thin)} 个过孔环宽小于 {MIN_VIA_RING_MIL:g} mil（{detail}"
+                f"{' …' if len(thin) > 5 else ''}），打样时焊环容易断裂。",
+                [], [v.id for v in thin[:5]])
+    ]
+
+
+@audit_rule("A009", "覆铜网络必须在原理图里存在")
+def a009_pour_net(snap: Snapshot) -> list[Finding]:
+    if snap.pcb is None or not snap.pcb.pours:
+        return []
+    schematic_nets = {n["name"] for n in snap.nets if n.get("name")}
+    if not schematic_nets:           # 没并网表时无法判，不假装通过
+        return []
+    out = []
+    for p in snap.pcb.pours:
+        if p.net and p.net not in schematic_nets:
+            out.append(Finding("A009", WARN, "覆铜网络不存在",
+                               f"覆铜 {p.name or '(无名)'} L{p.layer_id} 挂的网络 {p.net} 在原理图里找不到，"
+                               "可能是改了网络名却没重新铺铜。",
+                               [], [p.id]))
+    return out
+
+
+@audit_rule("A010", "焊盘必须归属网络")
+def a010_pad_net(snap: Snapshot) -> list[Finding]:
+    if snap.pcb is None or not snap.pcb.pads:
+        return []
+    floating = [p for p in snap.pcb.pads if not p.net]
+    if not floating:
+        return []
+    return [
+        Finding("A010", WARN, "焊盘未挂网络",
+                f"{len(floating)} 个焊盘没有网络（"
+                + "、".join(f"{p.number}@L{p.layer_id}" for p in floating[:5]) + "），不会被连通性检查覆盖。",
+                [], [p.id for p in floating[:5]])
+    ]
+
+
 def audit_snapshot(snap: Snapshot) -> GateReport:
     report = GateReport(schema="boardgate-audit/0.1")
     for _id, _title, fn in AUDIT_RULES:
@@ -158,4 +207,5 @@ def audit_to_dict(report: GateReport, snap: Snapshot) -> dict[str, Any]:
         "wires": len(snap.wires),
     }
     return data
+
 
