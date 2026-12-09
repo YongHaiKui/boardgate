@@ -1,0 +1,27 @@
+job selftest: success
+  - Set up job: success
+  - Run actions/checkout@v4: success
+  - Run actions/setup-python@v5: success
+  - 安装: success
+  - 单元测试: success
+  - 整板体检（真实夹具）: success
+  - BOM 差分（客户端真实导出）: success
+  - PCB 差分与线宽门禁（客户端真实绘制的两版）: success
+  - 焊盘 / 过孔 / 覆铜门禁（客户端真实绘制）: success
+  - 演示门禁（真实两版夹具）: success
+  - Post Run actions/setup-python@v5: success
+  - Post Run actions/checkout@v4: success
+  - Complete job: success
+job gate: failure
+  - Set up job: success
+  - Run actions/checkout@v4: success
+  - 取基线版本（PR 的 base）: success
+  - Run actions/setup-python@v5: success
+  - Run python -m pip install -e .: success
+  - 跑门禁: success
+  - 把判定贴到 PR 评论（编辑上一条，避免刷屏）: success
+  - 归档判定结果: success
+  - 按门禁结论设置退出码（阻断则让 PR 检查变红）: failure
+  - Post Run actions/setup-python@v5: skipped
+  - Post Run actions/checkout@v4: success
+  - Complete job: success

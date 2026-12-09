@@ -11,3 +11,4 @@
 *.zip binary
 
 tests/fixtures/*.csv -text
+*.mp4 binary

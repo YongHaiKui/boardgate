@@ -29,6 +29,12 @@ BoardGate 把 `.eprj3` 摊平成可比对的结构，输出语义化变更事件
 
 （上面这段是本仓库夹具跑出来的真实输出，不是示意；BOM 那两条要传 `--bom-old/--bom-new`。）
 
+## 演示视频（71 秒）
+
+[`demo/boardgate-demo.mp4`](demo/boardgate-demo.mp4) —— 四段：`boardgate demo` 跑真实两版夹具、PCB 侧门禁拦住过孔环宽与覆铜删除、GitHub PR 里 `github-actions[bot]` 自动回帖判定、规则与单测的可复现性。视频里所有输出都取自仓库里已提交的 `evidence/` 产物，脚本在 `tools/make_demo_video.py`（Pillow 渲染 + ffmpeg 编码，可重出）。
+
+真 PR 的实况：https://github.com/YongHaiKui/boardgate/pull/2 —— 判 **block**，bot 评论内容与 README 示例一致，`gate` 检查为红。仓库变量 `BOARDGATE_PROJECT` / `BOARDGATE_NETLIST_OLD` / `BOARDGATE_NETLIST_NEW` 指向 `projects/sample_board`，换成你自己的工程目录即可复刻。
+
 ## 三层结构
 
 | 层 | 做什么 | 是否需要桌面客户端 |
@@ -121,7 +127,12 @@ boardgate gate base/ head/ --netlist-old base/netlist.txt --netlist-new head/net
 boardgate gate base/ head/ --format json            # 给机器消费
 ```
 
-`.github/workflows/boardgate.yml` 是可直接用的 Actions 模板：`selftest` 跑全部单测 + 整板体检 + BOM 差分 + 演示门禁（任何 PR 都跑，无需配置）；`gate` 在配置仓库变量 `BOARDGATE_PROJECT`（工程相对路径）与两版网表后才启用真项目拦截。规则表与加规则的写法见 `docs/rules-v0.md`。
+`.github/workflows/boardgate.yml` 是可直接用的 Actions 模板：
+
+- `selftest`：单元测试 + 整板体检 + BOM 差分 + PCB 两版门禁 + `boardgate demo`，任何 PR 都跑，无需配置；
+- `gate`：配置了仓库变量 `BOARDGATE_PROJECT`（工程相对路径）与两版网表（`BOARDGATE_NETLIST_OLD` / `BOARDGATE_NETLIST_NEW`）后，拿 base 分支的 archive 与 head 逐条比对，**把判定 `gh pr comment` 贴回 PR**（带 `<!-- boardgate:gate -->` 标记，重复运行编辑同一条，不刷屏），最后按结论 `exit 1` 让检查变红。
+
+规则表与加规则的写法见 `docs/rules-v0.md`。
 
 整板体检（另一条入口：不看变更，只看当前这版）：
 
@@ -243,4 +254,5 @@ IR 字段定义见 `docs/ir-v0.md`，差分事件契约见 `docs/diff-v0.md`。
 ## 许可
 
 MIT
+
 
