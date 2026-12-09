@@ -46,10 +46,14 @@ jobs:
 
   # 2) 真项目门禁：仓库变量 BOARDGATE_PROJECT 指向工程目录时才执行
   #    BOARDGATE_NETLIST_OLD / BOARDGATE_NETLIST_NEW 指向两版网表（引擎导出后入库）
+  #    OLD 侧相对路径会自动挂到 /tmp/base 下（那是 base 分支的 archive）
   gate:
     needs: selftest
     if: ${{ vars.BOARDGATE_PROJECT != '' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,19 +70,38 @@ jobs:
       - run: python -m pip install -e .
 
       - name: 跑门禁
+        id: gate
         env:
           PROJ: ${{ vars.BOARDGATE_PROJECT }}
           NL_OLD: ${{ vars.BOARDGATE_NETLIST_OLD }}
           NL_NEW: ${{ vars.BOARDGATE_NETLIST_NEW }}
         run: |
           set +e
+          # OLD 侧网表若写的是相对路径，baseline 在 /tmp/base 里，需要挂上前缀
+          case "$NL_OLD" in
+            ""|/*) ;;
+            *) NL_OLD="/tmp/base/$NL_OLD" ;;
+          esac
           boardgate gate "/tmp/base/$PROJ" "$PROJ" \
             --netlist-old "$NL_OLD" --netlist-new "$NL_NEW" \
             -o gate.md --format md
           code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           echo "## 设计门禁（PR ${{ github.event.pull_request.number }}）" >> "$GITHUB_STEP_SUMMARY"
           cat gate.md >> "$GITHUB_STEP_SUMMARY"
-          exit $code
+          exit 0
+
+      - name: 把判定贴到 PR 评论（编辑上一条，避免刷屏）
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # 评论正文 = 门禁报告 + 机器可读的一行结论；超长时截断，GitHub 单条上限 65536
+          { printf '<!-- boardgate:gate -->\n'; cat gate.md; printf '\n\n> 判定由确定性规则产出，模型只负责叙述；本次结论见上方 verdict 行。\n'; } > comment.md
+          head -c 60000 comment.md > comment-cut.md
+          gh pr comment "$PR" --body-file comment-cut.md --edit-last --create-if-none \
+            || gh pr comment "$PR" --body-file comment-cut.md
 
       - name: 归档判定结果
         if: always()
@@ -86,3 +109,9 @@ jobs:
         with:
           name: boardgate-report
           path: gate.md
+
+      - name: 按门禁结论设置退出码（阻断则让 PR 检查变红）
+        if: ${{ steps.gate.outputs.exit_code != '0' }}
+        run: |
+          echo "门禁结论为阻断（exit ${{ steps.gate.outputs.exit_code }}），PR 检查置为失败" >&2
+          exit 1
